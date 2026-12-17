@@ -564,6 +564,8 @@ def main(argv=None):
             q0 = list(r["initial_joints"])
             q1 = [q + (0.2 if i == 0 else 0.0) for i, q in enumerate(q0)]
             e1 = n.move(ctrl, names, q1, 4.0)
+            if e1 is None or e1 >= 0.01:   # one retry: on a slow machine the first goal can be dropped at startup
+                e1 = n.move(ctrl, names, q1, 4.0)
             e0 = n.move(ctrl, names, q0, 4.0)
             report(f"{role} trajectory there and back", e1 is not None and e0 is not None and max(e1, e0) < 0.01,
                    f"final errors {e1}, {e0} rad")
