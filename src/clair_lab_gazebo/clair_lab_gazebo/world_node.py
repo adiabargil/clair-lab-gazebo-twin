@@ -128,15 +128,15 @@ class ClairLabWorld(Node):
         vel = list(js.velocity) if len(js.velocity) == len(js.name) else [0.0] * len(js.name)
         return {n: (q, v) for n, q, v in zip(js.name, js.position, vel)}
 
-    def _send(self, g: dict) -> object:
-        """Send group g to its start configuration; returns the result future (or raises)."""
+    def _send(self, g: dict, slow: float = 1.0) -> object:
+        """Send group g to its start configuration (duration x slow); returns the result future (or raises)."""
         cli = self.action_clients[g["controller"]]
         if not cli.wait_for_server(timeout_sec=self.cfg["server_timeout_s"]):
             raise RuntimeError(f"{g['controller']} action server not available")
         pos = self._positions()
         dist = max((abs(pos[j][0] - q) for j, q in zip(g["joints"], g["start"]) if j in pos), default=math.pi)
         speed = self.cfg["gripper_speed"] if g is self.gripper else self.cfg["arm_speed"]
-        seconds = max(self.cfg["min_move_time"], dist / speed)
+        seconds = slow * max(self.cfg["min_move_time"], dist / speed)
         goal = FollowJointTrajectory.Goal()
         goal.trajectory.joint_names = g["joints"]
         goal.trajectory.points = [JointTrajectoryPoint(positions=g["start"], time_from_start=_duration(seconds))]
@@ -154,8 +154,17 @@ class ClairLabWorld(Node):
             return self._move_to_start_sub()
 
     def _move_to_start_sub(self) -> str:
+        # a move the controller aborts (state tolerance, e.g. on a CPU-starved machine) is sent once more, 3x slower;
+        # when the first move succeeds, nothing changes
+        try:
+            return self._move_to_start_once(1.0)
+        except RuntimeError as e:
+            self.get_logger().warn(f"move to start failed ({e}); retrying 3x slower")
+            return self._move_to_start_once(3.0)
+
+    def _move_to_start_once(self, slow: float) -> str:
         groups = list(self.arms.values()) + [self.gripper]
-        pending = [(g, *self._send(g)) for g in groups]           # all groups move at the same time
+        pending = [(g, *self._send(g, slow)) for g in groups]     # all groups move at the same time
         for g, res, seconds in pending:
             if not self._wait(res.done, seconds * self.cfg["sim_slowdown_max"] + self.cfg["server_timeout_s"],
                               self.cfg["poll_s"]):
