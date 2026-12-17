@@ -90,6 +90,9 @@ class MoveItClient:
         self.scene_cli = node.create_client(ApplyPlanningScene, "/apply_planning_scene", **kw)
         self.exec_cli = ActionClient(node, ExecuteTrajectory, "/execute_trajectory", **kw)
         self._goal_handle = None
+        # extra wall seconds allowed per second of trajectory, on top of the timeout of execute(); a simulation that
+        # runs slower than real time needs more wall time for the same trajectory
+        self.exec_time_factor = 0.0
 
     def wait_ready(self, timeout_s: float) -> bool:
         end = time.monotonic() + timeout_s
@@ -228,7 +231,9 @@ class MoveItClient:
         res = self.execute_async(traj)
         if res is None:
             return False, "execute_trajectory goal rejected"
-        if not wait(res, timeout_s):
+        pts = traj.joint_trajectory.points
+        duration = (pts[-1].time_from_start.sec + 1e-9 * pts[-1].time_from_start.nanosec) if pts else 0.0
+        if not wait(res, timeout_s + self.exec_time_factor * duration):
             self.cancel()
             return False, "execution timed out"
         code = res.result().result.error_code.val

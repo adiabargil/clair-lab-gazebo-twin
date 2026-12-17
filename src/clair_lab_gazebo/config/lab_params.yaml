@@ -357,6 +357,9 @@ skills:
                                          # 2026-12-05): the next skill starts where the last one ended; the reset still
                                          # sends both arms to their start configurations
   service_timeout_s: 120.0               # s (wall) per skill call
+  execution_wall_factor: 4.0             # simulation choice: a trajectory may take service_timeout_s plus this many wall
+                                         # seconds per trajectory second (slow OMPL carry paths on a CI runner at
+                                         # real-time factor 0.76 overran 120 s)
   home_skip_tol: 0.01                     # rad, /actor/home does nothing when every Actor joint is this close
   hover_height: 0.12                     # m, grasp/probe TCP above table_top_z for the approach (= checks hover)
   # probe (K10)

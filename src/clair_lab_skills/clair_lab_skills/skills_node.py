@@ -104,6 +104,7 @@ class Skills(Node):
         self.tf_buf = Buffer()
         self.tf_listener = TransformListener(self.tf_buf, self, spin_thread=False)
         self.mc = MoveItClient(self, self.p["moveit"]["planning_frame"], callback_group=self.cb_io)
+        self.mc.exec_time_factor = self.p["skills"]["execution_wall_factor"]
         self.gripper_cli = ActionClient(self, FollowJointTrajectory, "/actor_gripper_controller/follow_joint_trajectory",
                                         callback_group=self.cb_io)
         # the probe stops the arm through its trajectory controller: a new goal (hold the current position) preempts
