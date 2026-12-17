@@ -27,6 +27,8 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 
 from clair_lab_gazebo import generate as gen
+from std_srvs.srv import Trigger
+
 from clair_lab_interfaces.srv import Detect, GetGroundTruth, MeasureRef, PickPlace, Probe, ResetEpisode
 from clair_lab_moveit_config.moveit_client import wait
 
@@ -57,6 +59,11 @@ class Runner:
     def reset(self, cubes, dev):
         req = ResetEpisode.Request(cube_x=[float(c[0]) for c in cubes], cube_y=[float(c[1]) for c in cubes],
                                    dev_x=float(dev[0]), dev_y=float(dev[1]), dev_yaw=float(dev[2]))
+        # the reset's own joint move is not collision-checked: bring the Actor home through MoveIt first (the skills
+        # leave it where they ended when skills.actor_home_after is false)
+        h, _ = self.call(Trigger, "/actor/home", Trigger.Request())
+        if not h.success:
+            self.log(test="home_failed", message=h.message)
         r, dt = self.call(ResetEpisode, "/clair_lab/reset_episode", req)
         if not r.ok:   # one retry: a Gazebo world service can time out under load; every retry is counted
             self.reset_retries.append(r.message)
