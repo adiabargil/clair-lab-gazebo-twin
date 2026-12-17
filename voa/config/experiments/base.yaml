@@ -1,0 +1,86 @@
+# Base experiment: world, task, reward, beliefs and planners shared by every VOA experiment ([S01] = internal design
+# notes of the baseline experiment) unless noted.
+# Geometry (workspace, goal_xy, object types, min spacing) lives in config/lab.yaml, not here.
+# [verify] = tagged [verify] in the spec.
+# [S01 13a] = decided after the skeleton review (spec section 13a).
+
+name: 01_no_assist
+base_seed: 0                   # [S01 13a.5] episode i uses seed base_seed + i; same list for every planner in a condition
+
+task:                          # [S01] sec 2
+  object_type: cube            # [S01 13b] key into lab.yaml object_types (default instance: 4 cm cube)
+  n_objects: 4                 # default N [verify]
+  n_objects_validation: 1      # N used for validation
+  horizon: 20                  # H, steps [verify]
+  actor_start_xy: null         # [S01 13c.3] Actor start pose (x, y); null = lab goal_xy. No reward effect today (no distance cost)
+
+prior:                         # [S01] sec 4: mu_j ~ U(workspace), p_j ~ N(mu_j, sigma^2 I) truncated to workspace
+  sigma_levels: [0.02, 0.05, 0.10]   # tight, moderate, diffuse (Evaluation.tex)
+  max_rejection_retries: 10000 # cap on spacing-rejection draws per episode; exceeding it raises an error (implementation choice)
+
+observation:                   # [S01] sec 6. Contact and grasp geometry come from lab.yaml object_types (13b).
+  p_false_pos: 0.0             # default 0: deterministic sensing
+  p_false_neg: 0.0
+  probe_pos_std: 0.0
+
+reward:                        # [S01] sec 7. Costs are stored as non-negative magnitudes and subtracted.
+  r_deliver: 100.0             # per delivered object
+  c_fail_grasp: 50.0           # per failed grasp (to be swept)
+  c_timeout: 100.0             # per object not delivered at episode end
+  c_probe: 1.0                 # per Sense
+  c_manip: 2.0                 # per PickAndPlace attempt
+  gamma: 1.0                   # finite horizon, no discount
+
+belief:                        # [S01] sec 8
+  n_particles: 5000            # N_p for ParticleBelief
+  ess_threshold_frac: 0.5      # [S01 13a.2] reinvigorate when ESS < frac * n_particles
+  reinvigoration: prior_constrained_by_history   # spec default
+  reinvig_batch: 20000         # prior draws per rejection batch during reinvigoration (implementation choice; speed only)
+  reinvig_max_draws: 200000    # cap on joint prior draws per reinvigoration; hitting it is logged (implementation choice)
+  rejuv_sweeps: 1              # Gibbs rejuvenation sweeps over the slots after each reinvigoration (implementation choice)
+  rejuv_tries: 10              # prior proposals per slot per sweep; first consistent one is accepted (implementation choice)
+
+factored_belief:               # [S01 8.2] reference belief (re-implementation of the old lab belief)
+  no_update_margin: 0.0        # [S01 13d, D4] reference margin 0: factored = exact Bayes at N = 1
+  variants:                    # named margins, reported once (--factored-variant NAME)
+    old_lab: 0.005             # [S01 13a.5] negative-sense mask shrink, as in the old lab code
+
+greedy:                        # [S01] sec 9, stage A
+  n_samples_per_object: 30
+  box_half_width: 0.015        # 3 x 3 cm mass box
+  threshold: 0.6               # greedy_threshold
+  min_sense_separation: 0.003  # nudge >= 3 mm from previously sensed points
+  grasp_on_last_step: true     # [S01 13a.5] PickAndPlace at the best point on the last step regardless of threshold
+
+pomcp:                         # [S01] sec 9, stage B
+  num_sims: 2000               # [verify against Goshen's code]
+  max_depth: 20                # [verify] (old blocks code: 4; Goshen: 20 to 35)
+  rollout_policy: greedy
+  belief_particles: 500        # root particles drawn from ParticleBelief at each decision (implementation choice; speed vs accuracy)
+  exploration_const: reward_range   # [S01 13d, D10] resolved in code to r_deliver + c_fail_grasp; a number overrides
+  action_sampling:             # [S01 13a.5] candidate actions, from the old PolicyModel [verify]
+    n_objects_for_actions: 2   # focus on the 2 most uncertain objects
+    points_per_object: 200     # belief samples per focused object
+    sense_actions_per_object: 2   # ML point + 1 random point
+    min_dist_from_previous: 0.003   # [S01 13f, D14] m, Sense candidates only (was 0.02 [13d, D9], 0.035 [13a.5])
+    pick_candidates: all            # [S01 13f, D15, approved] a pick at the ML point of every alive slot ("focused" = 13a.5: focused slots only)
+
+metrics:                       # [S01] sec 11
+  truth_box_half: 0.015        # "mass within 1.5 cm of the truth", measured as a 3 x 3 cm box around the true position
+  ci_level: 0.95               # bootstrap and Wilson intervals
+  bootstrap_resamples: 2000
+  bootstrap_seed: 0            # fixed, so summaries are reproducible
+  accept_min_delivery: 0.95    # [S01] sec 12.1 acceptance threshold
+
+grid:                          # [S01] sec 10
+  common_random_numbers: true  # same seed list per condition for every planner
+  stage_a:
+    n_objects: [1]
+    sigma: [0.02, 0.05, 0.10]
+    planners: [greedy]
+    episodes_per_condition: 100
+  stage_b:
+    n_objects: [1, 2, 4]
+    sigma: [0.02, 0.05, 0.10]
+    planners: [greedy, pomcp]
+    episodes_per_condition: 100

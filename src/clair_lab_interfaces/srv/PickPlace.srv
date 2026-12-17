@@ -1,0 +1,9 @@
+# /actor/pick_place: grasp at planar (x, y) in world, carry to goal_xy, release
+float64 x
+float64 y
+---
+bool ok
+string message
+bool grasped            # fingers stopped outside the closed position after closing
+bool delivered          # a cube not at the goal before this call is within goal_tol of goal_xy after release
+int32 delivered_index   # k - 1 for the delivered cube_k, -1 if none

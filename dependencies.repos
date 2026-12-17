@@ -1,0 +1,7 @@
+# Source dependencies that have no Ubuntu/ROS package. setup.sh clones them into src/external/ at these commits
+# (vcstool format: `vcs import src/external < dependencies.repos` does the same).
+repositories:
+  onrobot_2fg7_description:
+    type: git
+    url: https://github.com/touchlab-avatarx/onrobot_2fg7_description.git
+    version: 6443edc7d4331a3cff8442833c9408d5456ede30

@@ -1,0 +1,12 @@
+# /helper/measure_ref: AprilTag reference points (tag36h11, ids from lab_params marker.ids), stored chain
+bool use_last_image     # true: the frame kept by the last /helper/detect (cubes and references from one image)
+int64 noise_seed        # seed of the sensor noise of a new frame; -1 = noise-free (ignored with use_last_image)
+---
+bool ok
+string message
+int32[] ids
+bool[] found            # false = not detected (e.g. hidden by a cube): a valid result
+float64[] x             # stored chain (NaN when not found)
+float64[] y
+float64[] x_true        # true chain, diagnostics only
+float64[] y_true

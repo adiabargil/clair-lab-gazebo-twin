@@ -1,0 +1,12 @@
+# Start a new episode in the twin (SIMULATION_README section 6.3): remove every cube_* model, send both arms to their
+# start configurations, spawn cube_1 .. cube_M resting on the table at (cube_x[k], cube_y[k]), set the stored Helper
+# base helper_base_stored = D, and return when arms and cubes have settled. World frame (= Helper UR base), m, rad.
+float64[] cube_x
+float64[] cube_y
+float64[] cube_yaw        # optional, rad about z per cube (empty = all 0, faces along the world axes)
+float64 dev_x
+float64 dev_y
+float64 dev_yaw
+---
+bool ok
+string message

@@ -1,0 +1,13 @@
+# GazeboCalibratedBackend settings. Simulation choices and calibration results for the default lab_params.yaml.
+match_tol: 0.03      # m: a twin detection belongs to the nearest cube (true chain) within this; log and drop rule only
+reset_tol: 0.005     # m: after a reset every cube must be this close to its episode position
+check_retries: 2     # a reference tag not detected is measured on up to this many new frames, then the episode fails
+# Detector calibration map (2026-12-10, twin with the default lab_params.yaml, D = 0): least squares of detection minus ground truth on the measured point z, over 119 positions
+# (7 x 7 grid x 5 noise seeds, 98 single cubes around the corners, outside the tag-2 exclusion zone), quadratic in z.
+# Leave-one-position-out residual bias: mean 0.85 mm, 90th percentile 1.76 mm, max 2.99 mm (raw: mean 4.3 mm).
+# b(z) = C^T [z_x, z_y, z_x^2, z_y^2, z_x z_y, 1]; rows of C in that order, columns (b_x, b_y), m.
+detector_bias_map:
+  C: [[-0.0767852, -0.016567], [-0.0009935, 0.0317256], [-0.06147, -0.0218582], [-0.0048146, 0.0155475], [0.0164822, 0.0194384], [-0.0264759, 0.0056934]]
+# Tag calibration offset (world, m) per reference point (30 frames each, elevated tags, D = 0):
+# tag 1 bias (1.00, 0.81) mm, sd (0.25, 0.15) mm; tag 2 bias (0.42, 0.12) mm, sd (0.07, 0.01) mm.
+tag_offset: [[0.00100, 0.00081], [0.00042, 0.00012]]

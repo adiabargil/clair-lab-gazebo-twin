@@ -1,0 +1,9 @@
+# Ground truth for logging only (the policy and the belief never read it): cube poses from Gazebo and the current D.
+---
+bool ok
+string message
+string[] cube_names
+geometry_msgs/Pose[] cube_poses
+float64 dev_x
+float64 dev_y
+float64 dev_yaw

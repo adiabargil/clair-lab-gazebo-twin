@@ -1,0 +1,6 @@
+# /clair_lab/remove_cube: remove one cube model (e.g. cube_2) from the world. A delivered cube leaves the task, as in
+# the core (the goal holds no tower in simulation, so a later place does not land on it).
+string name
+---
+bool ok
+string message

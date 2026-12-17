@@ -1,0 +1,39 @@
+# CLAIR lab geometry for the VOA core. Single source of truth for its physical constants.
+# World frame: the UR controller base frame of the Helper ur5e_1 (origin), z up. Units: metres, radians.
+# The Gazebo twin (src/clair_lab_gazebo/config/lab_params.yaml) keeps copies of these values;
+# tests/test_twin_sync.py checks that they agree.
+# Source tags: [OLM], [MM] = the lab's earlier software stack and planning model (internal); [S01] = internal design
+# notes of the baseline experiment; [verify] = from the earlier sources, not re-measured.
+
+workspace:                    # search area on table 2, where objects are dropped
+  x: [-0.90, -0.54]           # [OLM] workspace_utils; [MM]; [S01] sec 2
+  y: [-1.00, -0.55]           # [OLM] workspace_utils; [MM]; [S01] sec 2
+
+goal_xy: [-0.45, -1.15]       # [MM] tower position in workspace_utils; [S01] sec 2 (single delivery goal)
+
+table2:
+  center: [-0.805, -0.615, 0.0]   # [OLM] Klampt/MuJoCo world, table2 centre
+  size: [0.84, 1.85]              # [OLM] table2 size x, y
+
+table2_top_z: 0.0             # [S01 13a.4] table-top height in world frame (MuJoCo top ~0, cube centres 0.02-0.025) [verify].
+                              # Used by the Gazebo layer only; the core is 2D.
+
+robots:
+  ur5e_1:
+    xyz: [0.0, 0.0, 0.0]      # [OLM] world origin
+    yaw: 0.0                  # [OLM] rotateZ = 0
+  ur5e_2:
+    xyz: [-0.76, -1.31, 0.0]  # [OLM] clair_robotics_stack (measured -0.765, corrected to -0.76 in lab).
+                              # [S01 13a.6] keep y = -1.31 [verify]; MuJoCo klampt_world.xml has -1.33 (2 cm disagreement).
+    yaw: 3.141592653589793    # [OLM] rotated pi about Z
+
+roles:
+  actor: ur5e_2               # [S01 13a.3] grasping and probing, near table 2 (old lab scripts: grasp by ur5e_2; reach geometry)
+  helper: ur5e_1              # [S01 13a.3] wrist RGB-D camera (old lab scripts: detection from ur5e_1) [verify camera mount in today's lab]
+
+object_types:                 # [S01 13b] geometry per object type; the experiment picks one with task.object_type
+  cube:                       # default instance: 4 cm wooden cube. [OLM] wooden cubes, half-size 0.02; [MM] block size 4 cm; [S01] sec 2
+    footprint_half_extents: [0.02, 0.02]   # probe contact region half extents (x, y). [S01] sec 6 [verify against the real probe]
+    grasp_tol_half: [0.015, 0.015]         # grasp success region half extents (x, y). [S01] sec 6 [verify against 2FG7 and real grasp]
+
+min_object_spacing: 0.07      # [OLM] workspace_utils min spacing 7 cm; [S01] sec 4 [verify]

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  twin:
+    name: Build and smoke test (ROS 2 Humble, Gazebo Fortress)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: humble
+      - name: Install and build (setup.sh)
+        run: ./setup.sh
+      - name: Unit tests of the ROS packages
+        run: |
+          source /opt/ros/humble/setup.bash && source install/setup.bash
+          cd src/clair_lab_skills && PYTHONPATH=.:$PYTHONPATH python3 -m pytest -q test
+      - name: Smoke test (headless Gazebo, MoveIt, skills)
+        env:
+          SMOKE_XVFB: "1"
+          SMOKE_WAIT: "90"
+          SMOKE_LOG_DIR: ${{ github.workspace }}/smoke_logs
+        run: bash src/clair_lab_gazebo/scripts/smoke_test.sh
+      - name: Upload smoke logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs
+          path: smoke_logs/
+
+  voa:
+    name: VOA add-on unit tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install
+        working-directory: voa
+        run: |
+          pip install -r requirements-lock.txt
+          pip install --no-deps -e .
+      - name: Tests
+        working-directory: voa
+        run: python -m pytest -q

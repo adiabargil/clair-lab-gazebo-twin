@@ -1,0 +1,51 @@
+# Example experiment for first-time users: Value of Assistance (VOA) under calibration uncertainty on the CLAIR
+# tabletop. An Actor (UR5e with a 2FG7 gripper) must deliver cubes whose positions it knows only as a prior; it can
+# probe by touch and pick and place. A Helper (UR5e with a wrist RGB-D camera) can answer a query with a detection,
+# but its stored base pose may be off by an unknown planar deviation D. Agents:
+#   none      the Actor alone (no assistance)
+#   trusting  takes the Helper's detection at face value (ignores D)
+#   aware     keeps a belief over D, measured through reference points (check), and discounts the detection
+#   oracle    knows D exactly (upper bound)
+#   check_info / check_info_n2   aware agent that checks one / two reference points before using the query
+# Deviation levels: St<translation sigma, m>y<yaw sigma, deg>; e.g. St0.03y0 = 3 cm translation, no yaw.
+# Inherits the world, task, reward, beliefs and planners from base.yaml. No results are shipped: run it yourself
+#   python scripts/run_experiment.py --units quickstart_greedy --out runs/quickstart --workers 4
+base: base.yaml
+name: example_voa
+base_seed: 20000                  # seed = base_seed + k
+prior:
+  sigma_levels: [0.05]            # prior std of each cube position (m)
+assist:
+  c_query: 0.0                    # cost-free VOA
+  association: marginal
+  query_max_draws: 2000000
+  failed_grasp_window: 3
+  camera: {fov: null, pos_std: 0.005, p_miss: 0.05, fp_rate: 0.0}   # Helper detection model (assumed)
+aware:
+  c_check: 0.0
+  translation_sigma: [0.0, 0.005, 0.01, 0.02, 0.03, 0.05, 0.08]
+  yaw_sigma_deg: [0.5, 1.0, 2.0, 3.0, 5.0]
+  combined: [[0.01, 0.5], [0.02, 1.0], [0.03, 2.0], [0.05, 3.0], [0.08, 5.0]]
+  check:
+    pos_std: 0.003                # reference-point measurement noise (assumed)
+    p_ref: [-0.90, -1.00]         # p_ref,1: workspace corner (x_min, y_min)
+    ref_points: [[-0.90, -1.00], [-0.54, -0.55]]   # p_ref,2 = diagonally opposite corner (x_max, y_max)
+  belief: {info_pool_factor: 4, spacing_retries: 20, yaw_pool: 20000,
+           shift_steps: [0.003, 0.01, 0.03], rotate_steps_deg: [0.2, 1.0], ridge_tries: 3}
+batch:
+  cost_free: true
+  world_backend: geometric
+  log_d_uncertainty: true
+  same_point_control: false
+  grids:                          # one entry = one run unit = one output subdirectory
+    # a few minutes on 4 cores: greedy planner, 1 and 2 cubes, 20 seeds, four deviation levels
+    quickstart_greedy: {batch: A, policy: greedy, horizon: 10, n_seeds: 20, n_objects: [1, 2], sigma: [0.05],
+                        agents: [none, trusting, aware, oracle, check_info],
+                        levels: [St0y0, St0.01y0, St0.03y0, St0.08y0]}
+    # POMCP planner (slower: about an hour on 8 cores)
+    quickstart_pomcp:  {batch: A, policy: pomcp, horizon: 10, n_seeds: 20, n_objects: [1], sigma: [0.05],
+                        agents: [none, trusting, aware, oracle, check_info],
+                        levels: [St0y0, St0.03y0, St0.05y3]}
+    # the full grid: every agent and every deviation level, 200 seeds (many CPU hours)
+    full_greedy_H10:   {batch: B, policy: greedy, horizon: 10, n_seeds: 200, n_objects: [1, 2], sigma: [0.05],
+                        agents: [none, trusting, aware, oracle, check_info, check_info_n2], levels: [all]}

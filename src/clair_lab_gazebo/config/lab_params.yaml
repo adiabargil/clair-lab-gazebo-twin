@@ -1,0 +1,452 @@
+# CLAIR lab twin for Gazebo: every physical number used by the generator lives here, with its source.
+# This file is the single source of truth of the twin. The optional VOA add-on (voa/) keeps copies of the values it
+# shares with the twin (workspace, goal, tables, robot poses, cube, reference points); voa/tests/test_twin_sync.py
+# checks that they agree.
+#
+# Source tags (provenance of each number):
+#   [LAB]  the lab geometry shared with the VOA add-on (voa/config/lab.yaml)
+#   [OL], [OLM], [CAM]  the lab's earlier software stack and its camera parameter file (internal; numbers only,
+#          file:line kept for traceability)
+#   [S03], [V2], [PP02]  internal experiment notes
+#   [UR]   ur_description (humble) defaults
+#   [P30 n] internal measurement notes of the first twin run (item n)
+#   [VERIFY] placeholder: no source yet
+#   UNMEASURED: value kept until the next lab measurement: table height, walls, cube mass, gripper fingers,
+#               q_detect_full safety on the real Helper
+#
+# Frames: world = the UR controller 'base' frame of the Helper ur5e_1 (DH base frame, NOT the REP-103 base_link,
+# which is rotated pi about z). z up, metres, radians. The planar deviation D acts in this frame about the origin.
+# The table tops are at z = 0; robot bases stand on the table tops at z = 0.
+
+world_name: clair_lab
+
+# How lab.yaml robot poses are interpreted. 'ur_base' = the pose is that of the UR controller 'base' frame (DH), so the
+# URDF base_link gets yaw + pi. 'base_link' = the pose is that of base_link.
+# [P30 1] 'ur_base': FK of the old Klampt model (CRS/planning/motion/ur5e_rob/ur5e_hires.rob) at q = 0 gives the UR
+# base-frame TCP (-0.817, -0.233, 0.062), its ee_link equals ROS tool0 in 'base' at Q_FOR_DETECTION (0.5 mm), and the
+# old code sends Klampt link-0 coordinates to ur_rtde (CRS/planning/motion/geometry_and_transforms.py:105-117).
+pose_convention: ur_base
+
+robots:                       # keys are the lab.yaml names; prefix = TF / joint prefix in Gazebo and ROS
+  ur5e_1:
+    role: helper              # [LAB] roles.helper
+    prefix: helper_
+    ur_type: ur5e             # [LAB] name; the installed ur_description model
+    xyz: [0.0, 0.0, 0.0]      # [LAB] [OLM] world origin
+    yaw: 0.0                  # [LAB]
+    # Start configuration = the full-coverage detection configuration below (camera sees the whole workspace and
+    # both reference points). [P30 6]
+    initial_joints: [1.0820, -1.1181, 1.7706, -2.8845, -1.9713, 1.0843]
+    home_joints: [0.0, -1.5707963267948966, 0.0, -1.5707963267948966, 0.0, 0.0]   # [OL] CRS/ur/lab_setup/robot_inteface/robot_interface.py:10 home_config
+    detection_configs:        # Helper joint configurations for queries and checks (rad, UR joint order)
+      # [OL] Adi tests/test_2.py:26. Sees only x < about -0.62 of the workspace, not p_ref,2 [P30 6].
+      q_for_detection: [0.8395, -0.9911, 1.5103, -2.7565, -2.0821, 0.6502]
+      # Camera pose of [OL] CRS/ur/lab_setup/scripts/collect_blocks_with_vision.py:16-21 (look-at (-0.62, -0.775, 0),
+      # 50 deg, 0.6 m, y offset 0.2, up (1, 0, 0); CRS/vision/utils.py:162-197) with the identity camera mount;
+      # joints by numerical IK on ur_description 2.11 started from q_for_detection [P30 6]. Camera at (-0.234, -0.575,
+      # 0.460); sees all workspace corners at depth 0.51-0.87 m. UNMEASURED: never run on the real Helper (safety to be
+      # checked in the lab); in Gazebo it stays clear of the Actor's region (check_setup --clearance).
+      q_detect_full: [1.0820, -1.1181, 1.7706, -2.8845, -1.9713, 1.0843]
+  ur5e_2:
+    role: actor               # [LAB] roles.actor
+    prefix: actor_
+    ur_type: ur5e
+    # [LAB] [OL] CRS/planning/motion/klampt_world.xml:7-8: x measured -0.765, set to -0.76 after alignment in the lab;
+    # y changed from -1.33 to -1.31 in commit 870675c (2025-12-31, alignment correction). No later re-measurement.
+    xyz: [-0.76, -1.31, 0.0]
+    yaw: 3.141592653589793    # [LAB] [OLM]
+    # Start configuration = the lab home (arm upright; tool0 at (-0.76, -1.08, 1.08) in world, outside the camera's
+    # view of the workspace). [OL] CRS/ur/lab_setup/robot_inteface/robot_interface.py:10 home_config [P30 6]
+    initial_joints: [0.0, -1.5707963267948966, 0.0, -1.5707963267948966, 0.0, 0.0]
+    home_joints: [0.0, -1.5707963267948966, 0.0, -1.5707963267948966, 0.0, 0.0]
+    # Earlier simulation choice, kept for skills tests: tool0 0.30 m above the workspace centre, pointing down.
+    above_workspace_joints: [1.2451, -1.3996, 1.8813, -2.0525, -1.5708, -0.3257]
+# Kinematics: nominal ur_description values for both arms (the factory calibrations of the two lab arms are not
+# mapped to ur5e_1 / ur5e_2 yet) [P30 10].
+
+tables:                       # boxes; top face at z = table_top_z
+  table1:                     # under the Helper ur5e_1
+    center_xy: [0.365, 0.0]   # [OLM]
+    size_xy: [1.25, 0.84]     # [OLM]
+  table2:                     # under the Actor ur5e_2 and the workspace
+    center_xy: [-0.805, -0.615]   # [LAB] [OLM]
+    size_xy: [0.84, 1.85]     # [LAB] [OLM]
+# [LAB] table2_top_z. [OL] Klampt: both tables are 0.01 m boxes centred at z = 0 (top +0.005), same height,
+# axis-aligned, robots at z = 0 on the tops (CRS/planning/motion/klampt_world.xml:11-20) [P30 3]
+table_top_z: 0.0
+# Floor to table top. [OL] MuJoCo scene floor at z = -0.8, tops at +0.005, legs 0.8 m
+# (CRS/ur/mujoco_simulation/mujoco_env/assets/scenes/clairlab/scene.xml:22-40). Model value [P30 3]. UNMEASURED.
+table_height: 0.80
+
+keepout_boxes: {}              # static obstacles. The UR3 keep-out box of the old library ((-0.725, -0.007, 0.5),
+                              # 0.45 x 0.45 x 1.0 m, [OLM]) was removed: Adi 2026-12-02, the UR3 is no longer in the lab.
+
+# Room walls (static, collision on). [OL] CRS/planning/motion/klampt_world.xml:14-26: position + unit cube scaled by
+# size and translated by (0, 0, 1.0). Monitors, stands and today's layout: no source [P30 13]. UNMEASURED (the old model
+# is not self-consistent: wall2_1 and wall1 cut 6 cm into table2 and table1).
+walls:
+  wall1:                      # behind the Helper
+    center: [0.0, 0.36, 1.0]
+    size: [2.44, 0.01, 3.0]
+  wall2_1:                    # along table2, beyond the workspace (x < -0.90)
+    center: [-1.165, -0.615, 1.0]
+    size: [0.01, 2.07, 3.0]
+  wall2_2:                    # behind the Actor
+    center: [-0.805, -1.90, 1.0]
+    size: [1.0, 0.01, 3.0]
+
+workspace:                    # object drop region on table2 [LAB]
+  x: [-0.90, -0.54]
+  y: [-1.00, -0.55]
+goal_xy: [-0.45, -1.15]       # [LAB] delivery point (tower position of the old code)
+goal_marker_radius: 0.02      # simulation choice: visual-only disc at the goal
+
+objects:
+  cube:
+    edge: 0.04                # [LAB] 4 cm wooden cube (half-size 0.02; [OL] MuJoCo scene.xml:43-58)
+    # [VERIFY] UNMEASURED, no source [P30 7] (about 40 g for 64 cm^3 of wood; MuJoCo used its default density, 64 g).
+    mass: 0.04
+    # Rubber fingertip pads on wood: 1.0 (Adi 2026-12-05 accepted 1.0; was 1.5 on 2026-12-04, 0.8 before). DART takes
+    # the smaller of the two coefficients at a contact, so the cube and the fingertips are set together. With 0.8 and a
+    # position-controlled grip a grasped cube was lost in transit once in each full Gate 3 run; the grip is now
+    # force-limited at the lab's 20 N (actor_gripper.grasp_force_real).
+    friction: 1.0
+
+    # Colour in simulation (rgb 0..1): a saturated wood tone; the old detector is open-vocabulary 'wooden cube' with no
+    # colour assumption [P30 7]. check_setup segments the cube by chromaticity.
+    color: [0.85, 0.55, 0.2]
+    spawn_clearance: 0.001    # simulation choice: spawn this far above the table top, the cube then settles
+min_object_spacing: 0.07      # [LAB]
+
+reference_points:             # fiducials the Helper measures (check). Planar positions in world.
+  # Two opposite workspace corners. The tags are raised above the table (marker.elevation), so a cube on the corner
+  # cannot hide them.
+  - xy: [-0.90, -1.00]        # p_ref,1 [LAB]
+  - xy: [-0.54, -0.55]        # p_ref,2 [LAB]
+# Reference fiducials (no fiducial was used in the lab before [P30 8]): AprilTag tag36h11,
+# ID 0 at p_ref,1 and ID 1 at p_ref,2, 60 mm, flat on table2, centred exactly on the config p_ref coordinates, yaw 0.
+# The world places tag ids[k-1] at reference_points[k-1].
+marker:
+  family: tag36h11
+  ids: [0, 1]                 # tag id at p_ref,1 and p_ref,2
+  size: 0.060                 # tag size = side of the black square (AprilTag convention), m
+  black_cells: 8              # tag36h11: 6 x 6 data cells + 1 black border cell each side
+  total_cells: 10             # + 1 white border cell each side: printed side = 0.075 m
+  thickness: 0.001            # UNMEASURED: paper on the table
+  opencv_dictionary: DICT_APRILTAG_36h11   # texture generation and detection (OpenCV 4.5.4 aruco)
+  # detection corner refinement (cv2.aruco.CORNER_REFINE_*). APRILTAG: the default (NONE) missed tag 1 under a
+  # specular gradient in Gazebo (2026-12-04, Helper at q_detect_full), APRILTAG found both
+  corner_refine: CORNER_REFINE_APRILTAG
+  texture_px_per_cell: 20     # simulation choice: 200 x 200 px texture
+  texture_lift: 0.0002        # simulation choice (m): textured plane above the tag's top face (no z-fighting)
+  # tag held 8 cm above its corner on a thin overhang (visual only), so a 4 cm cube
+  # cannot hide it; the tag's 3D point gives xy and D is planar, so the height does not move the measured point
+  elevation: 0.08
+
+helper_camera:                # Intel RealSense D415 on the Helper wrist [OLM] [CAM]
+  # Offsets are 'relative to ee, no rotation just translation' ([OL] CRS/camera/configurations_and_params.py:5-8);
+  # the Klampt ee_link equals ROS tool0 [P30 1, 4]. The meaning of the 0.15 is not written; it equals the 2FG7 TCP z.
+  parent_link: tool0
+  mount_nominal_xyz: [0.0, -0.105, -0.1105]        # [OL] same file:6 (0, -0.105, 0.0395 - 0.15)
+  mount_correction_xyz: [-0.04, -0.01, -0.005]     # [OL] same file:7; true mount = nominal + correction
+  # Rotation = identity: 'we assume camera is z forward, x right, y down (like in the image). this is already the ee
+  # frame orientation' ([OL] CRS/planning/motion/geometry_and_transforms.py:59-65) [P30 4]
+  optical_axis_in_tool0: [0.0, 0.0, 1.0]
+  image_x_in_tool0: [1.0, 0.0, 0.0]
+  width: 1280                 # [CAM] colour stream
+  height: 720                 # [CAM]
+  fx: 911.9439086914062       # [CAM] color_intrinsics
+  fy: 909.5716552734375       # [CAM]
+  cx: 639.4908447265625       # [CAM] ppx
+  cy: 362.6335754394531       # [CAM] ppy
+  # rendered: camera_info = what Gazebo renders (fx, fx, (w-1)/2, (h-1)/2; it ignores lens cx, cy, fy). lab: the
+  # [CAM] values above (biased back-projection by 3.5 px in v). Simulation choice, P30 follow-up.
+  sim_intrinsics: rendered
+  fps_real: 30                # [OL] CRS/camera/realsense_camera.py:38-39 (depth z16 and colour bgr8, 1280 x 720, 30 fps)
+  sim_update_rate: 5          # simulation choice: software rendering (LIBGL_ALWAYS_SOFTWARE=1) cannot sustain 30 Hz
+  depth_near: 0.40            # [VERIFY] no source [P30 5] (PP02 'per the old notebook', not found)
+  depth_far: 3.0              # [VERIFY] no source [P30 5]; placeholder
+  depth_noise_std: 0.0        # [VERIFY] never measured [P30 5]; placeholder (0 = noise-free depth)
+  color_noise_std: 0.0        # placeholder
+  body_size: [0.099, 0.023, 0.020]   # D415 housing, Intel datasheet (x along image, used for the visual only)
+  body_mass: 0.072            # D415 mass, Intel datasheet (kg)
+  color_near: 0.05            # simulation choice: near clip of the colour image (m); depth uses depth_near
+
+# OnRobot 2FG7. Geometry from the public description [2FG7D] = touchlab-avatarx/onrobot_2fg7_description
+# @ 6443edc (MIT, fetched by setup.sh, see dependencies.repos), urdf/onrobot_2fg7.xacro. UNMEASURED: fingers to be checked with a caliper in the lab.
+# Joint value = distance of one finger from the gripper axis (m), as in [2FG7D].
+actor_gripper:
+  description_package: onrobot_2fg7_description
+  base_mesh: base_link.stl    # [2FG7D] meshes/, bounding box x +-0.045, y +-0.0355, z 0..0.1172 m
+  finger_mesh: finger_link.stl
+  mesh_scale: 0.001           # [2FG7D] meshes in mm
+  finger_joint_z: 0.12005     # [2FG7D] gripper_joint origin above the base (tool0) frame
+  # Simulation: the fingers sit 15.3 mm lower than in [2FG7D] so that the fingertip is at tool0 + 0.150 m, the old
+  # code's TCP for the tip of a closed finger (tcp_probe_xyz, tcp_grasp_xyz) [OL]. The [2FG7D] fingertips end at
+  # tool0 + 0.1653 m; the lab's fingertips are shorter. [VERIFY] fingertip length on the real gripper.
+  finger_joint_z_sim: 0.10475
+  open: 0.0305                # [2FG7D] joint upper limit (finger 30.5 mm from the axis)
+  closed: 0.0115              # [2FG7D] joint lower limit (11.5 mm); fully closed in simulation
+  base_mass: 1.2646523179240972          # [2FG7D]
+  base_com: [-4.898915958379213e-05, 2.84756960271082e-06, 0.06811082379774974]   # [2FG7D]
+  base_inertia: [0.001504, 0.001812, 0.001053]   # [2FG7D] ixx iyy izz (off-diagonal terms < 1e-5 dropped)
+  finger_mass: 0.023219383355922288      # [2FG7D]
+  finger_inertia: [6.0e-06, 5.0e-06, 2.0e-06]   # [2FG7D]
+  finger_effort: 140.0        # [2FG7D] N (the 2FG7 maximum grip force); simulation uses grasp_force_real
+  finger_velocity: 0.45       # [2FG7D] m/s
+  # TCPs of the old 2FG7 code (tool0 frame, m): [OL] CRS/ur/lab_setup/manipulation/manipulation_controller_2fg.py
+  tcp_grasp_xyz: [0.0, 0.0, 0.150]       # :333 setTcp([0, 0, 0.150, 0, 0, 0])
+  tcp_probe_xyz: [0.02, 0.012, 0.15]     # :299 setTcp([0.02, 0.012, 0.15, 0, 0, 0]), tip of one closed finger
+  # [VERIFY] fingertip mounting. finger_link.stl is a 5 mm plate (x 6-11 mm in the finger frame, z 10-45 mm) on a
+  # mount block. As shipped the plates face inwards: the gap between them is 0-39 mm and a 40 mm cube cannot be
+  # grasped. Turned by finger_mount_yaw about the finger z, the plates sit outside the finger frame: gap 35-73 mm (the
+  # 2FG7 external grip range), a 40 mm cube is held at a joint value of 14 mm, and the closed plate centre is 20 mm
+  # from the axis, the x of the lab probe TCP (tcp_probe_xyz). Check on the real gripper.
+  finger_mount_yaw: 3.141592653589793
+  # collision of each finger: boxes [centre xyz, size xyz] in the finger mesh frame (bounding boxes of the plate and of
+  # the mount block of finger_link.stl). The mesh itself as collision slowed Gazebo to RTF 0.0014 while a cube was
+  # clamped (DART mesh-box contacts).
+  finger_friction: 1.0         # rubber fingertip pads (Adi 2026-12-05); see objects.cube.friction
+  finger_collision_boxes:
+    - [[0.0085, 0.0, 0.0277], [0.005, 0.032, 0.035]]     # plate, z 0.0102-0.0452
+    - [[0.0014, 0.0, 0.0052], [0.0192, 0.0274, 0.010]]   # mount block, z 0.0002-0.0102
+  # The probe TCP is the lab's (tcp_probe_xyz): with finger_joint_z_sim the simulated fingertip is at its z.
+  # Grip force: [OL] same file:40 grasp(force=20) (N, the 2FG7 minimum); width = min external width. In simulation
+  # each finger joint's effort limit is this force, so a finger blocked by the cube presses with 20 N (DART clamps the
+  # position servo's force at the SDF effort limit), as the 2FG7 grips at a set force.
+  grasp_force_real: 20
+  finger_tip_z: 0.0452        # [2FG7D] finger_link.stl top above the finger frame: tip = finger_joint_z_sim + this
+  finger_damping: 1.0         # simulation choice (N s/m)
+  finger_limit_margin: 0.002  # simulation choice (m): joint limits = [closed - margin, open + margin] [P30 Phase 3]
+  contact_update_rate: 500    # simulation choice (Hz): finger contact sensors (probe contact detection)
+
+control:
+  update_rate: 500            # [UR] ur_simulation_gz ur_controllers.yaml
+
+# clair_lab_world node (reset_episode): timing and tolerances. All simulation choices [P30 Phase 4].
+world_node:
+  arm_speed: 0.5              # rad/s, largest joint distance / arm_speed = duration of the move to start
+  gripper_speed: 0.05         # m/s, same for the fingers
+  min_move_time: 2.0          # s (sim), shortest move
+  joint_tol: 0.01             # rad, arm settled when every joint is this close to its start value ...
+  gripper_tol: 0.001          # m, ... and every finger this close ...
+  joint_vel_tol: 0.02         # rad/s (m/s), ... and every joint slower than this
+  settle_timeout_s: 30.0      # s (wall)
+  server_timeout_s: 20.0      # s (wall), action server availability and goal acceptance
+  sim_slowdown_max: 5.0       # wall seconds allowed per sim second of a move
+  cube_settle_s: 0.5          # s (sim) after spawning, before the cube poses are checked
+  cube_pos_tol: 0.005         # m, largest allowed offset of a settled cube from its requested (x, y)
+  gz_timeout_ms: 15000        # Gazebo service timeout (5000 timed out once on a cube removal during Gate 3 of p31)
+  gz_cli_attempts: 3          # tries of a cube removal (the ign CLI fails now and then under load, 2026-12-06)
+  poll_s: 0.02                # s (wall), polling period while waiting
+
+sim:
+  physics_step: 0.001         # simulation choice (s); Gazebo default
+  real_time_factor: 0.0       # 0 = as fast as the CPU allows (Adi 2026-12-05: speed up the batch). Physics is
+                              # unchanged (same physics_step); only the wall-clock pacing goes. Was 1.0 [P30 Phase 2]
+  lazy_camera: true           # bridge subscribes to Gazebo topics only while a ROS subscriber exists: the RGB-D
+                              # sensor renders only while the skills take a frame (Adi 2026-12-05)
+
+render:
+  engine: ogre2               # ogre2 works headless (EGL) under software GL [P30 12]
+
+# Test inputs of check_setup --clearance and --tags (P30 follow-up, 2026-12-02). Not used by the twin itself.
+checks:
+  link_radius: 0.065          # simulation choice: capsule radius around each UR5e link segment (largest UR5e link
+                              # housing is about 0.06 m in radius [VERIFY]); applied to both arms
+  min_clearance: 0.05         # simulation choice (m): required gap between Helper and Actor capsules
+  workspace_margin: 0.10      # simulation choice (m): Helper link centrelines must stay this far (plus link_radius)
+                              # outside the workspace rectangle in xy
+  move_time_s: 3.0            # trajectory duration per reach step
+  settle_s: 2.0               # extra wait before re-reading a reach error above joint_tol (slow simulation)
+  # Actor configurations with tool0 pointing down, grasp TCP (tcp_grasp_xyz) above the workspace corners and the
+  # goal at z = 0.12 (hover) and 0.02 (grasp). Computed by numerical IK on ur_description 2.11 nominal kinematics
+  # (P30 follow-up, scratch script ik_actor.py); residual < 1e-10.
+  actor_reach_joints:
+    ws_x1y1_hover: [1.1197, -0.7887, 1.0318, -1.8139, -1.5708, -0.4511]
+    ws_x1y1_grasp: [1.1197, -0.6997, 1.1384, -2.0095, -1.5708, -0.4511]
+    ws_x0y1_hover: [1.5796, -0.8370, 1.1174, -1.8512, -1.5708, 0.0088]
+    ws_x0y1_grasp: [1.5796, -0.7424, 1.2198, -2.0482, -1.5708, 0.0088]
+    ws_x1y0_hover: [0.5953, -1.7459, 2.3152, -2.1401, -1.5708, -0.9755]
+    ws_x1y0_grasp: [0.5953, -1.5107, 2.4524, -2.5126, -1.5708, -0.9755]
+    ws_x0y0_hover: [1.5923, -1.8683, 2.4012, -2.1036, -1.5708, 0.0215]
+    ws_x0y0_grasp: [1.5923, -1.6106, 2.5543, -2.5144, -1.5708, 0.0215]
+    goal_hover: [0.0844, -1.8403, 2.3830, -2.1135, -1.5708, -1.4864]
+    goal_grasp: [0.0844, -1.5875, 2.5323, -2.5156, -1.5708, -1.4864]
+  # --tags: one image from the Helper start with cubes at the four workspace corners (inset tag_test_inset, clear of
+  # the tags) and the centre, spawned by /clair_lab/reset_episode
+  tag_test_inset: 0.12        # m from each workspace edge. 0.075 fails: seen from q_detect_full a 4 cm cube hides
+                              # about 7 cm of table behind it, and the cube near p_ref,1 then covers tag 0's border
+  tag_pos_tol: 0.003          # m: tag centre (diagonal intersection, true chain) vs p_ref
+  cube_pos_tol: 0.01          # m: cube top-face centre vs ground truth
+  min_blob_px: 150            # smallest cube blob in the 1280 x 720 image
+  skills:                     # --skills: short Gate 3 (simulation choices)
+    cubes: [[-0.78, -0.88], [-0.66, -0.70]]   # inside the tag inset, 0.21 m apart
+    dev: [0.03, -0.02, 0.05]  # D (m, m, rad)
+    empty_point: [-0.62, -0.92]   # >= 0.1 m from both cubes
+    detect_tol: 0.01          # m, true-chain cube centre vs ground truth
+
+# ---------------------------------------------------------------------------------------------------------------------
+# MoveIt 2 for the two-arm cell . Read by clair_lab_moveit_config (generate_moveit.py, launch).
+# [UR-MC] = ur_moveit_config (humble) config/*.yaml; [PILZ] = pilz_industrial_motion_planner documentation sample.
+moveit:
+  planning_frame: world
+  groups:
+    helper_arm: {robot: ur5e_1}          # chain <prefix>base_link -> <prefix>tool0
+    actor_arm: {robot: ur5e_2}
+  gripper_group: actor_gripper           # the two finger joints of the Actor
+  kinematics:
+    solver: kdl_kinematics_plugin/KDLKinematicsPlugin   # [UR-MC] kinematics.yaml
+    search_resolution: 0.005             # [UR-MC]
+    timeout: 0.05                        # [UR-MC] s
+  max_acceleration: 5.0                  # [UR-MC] joint_limits.yaml, rad/s^2, every UR joint (Pilz needs it)
+  gripper_max_acceleration: 1.0          # simulation choice (m/s^2), finger joints
+  cartesian_limits:                      # [PILZ] pilz_cartesian_limits.yaml sample values
+    max_trans_vel: 1.0                   # m/s
+    max_trans_acc: 2.25                  # m/s^2
+    max_trans_dec: -5.0                  # m/s^2
+    max_rot_vel: 1.57                    # rad/s
+  ompl_planner: RRTConnectkConfigDefault # fallback for PTP only
+  ompl_range: 0.0                        # 0 = OMPL default
+  collision_trials: 20000                # samples for the never-colliding pairs (collisions_updater --trials)
+  collision_min_fraction: 0.95           # collisions_updater --min-collision-fraction (always-colliding pairs)
+  # Planning scene: static boxes from tables/walls above. The table boxes are lowered by this much so that the robot
+  # bases, standing exactly on the table tops, do not count as colliding with them (simulation choice).
+  table_scene_clearance: 0.002           # m
+  wall_scene_padding: 0.03               # m on every side of each wall in the planning scene. Without it the Actor's
+                                         # forearm touched wall2_1 in Gazebo during Gate 3 (run 2): the walls are
+                                         # 1 cm thick and planned paths are checked at discrete states
+  # Trajectory execution (moveit_simple_controller_manager)
+  execution_duration_scaling: 10.0       # simulation choice: MoveIt times execution in wall time and the simulation
+                                         # can run slower than real time (3.0 cancelled 2 of 12 grasp LINs, 2026-12-05)
+  execution_goal_margin: 5.0             # s
+  # Gate 1 test inputs (mock hardware)
+  gate1:
+    seed: 31                             # RNG seed of the 20 targets per arm
+    n_targets: 20
+    target_z: [0.10, 0.40]               # m above table_top_z, tool0 pointing down (see skills.tool_yaw)
+    edge_inset: 0.12                     # m; targets are drawn this far inside the table2 edges (walls stand there)
+    lin_descent: 0.10                    # m, LIN descent above a workspace corner
+    # the point both arms reach: first candidate on the base-to-base segment (fraction from the Helper) and height
+    # above table_top_z where each arm alone has a collision-free IK solution
+    shared_fractions: [0.5, 0.45, 0.55, 0.4, 0.6]
+    shared_heights: [0.15, 0.20, 0.25, 0.10, 0.30]
+    planning_time: 5.0                   # s per request
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Skills . Every tolerance and timeout of clair_lab_skills. Reported positions are planar x, y in
+# world. [K10] = SIMULATION_README contract item K10.
+skills:
+  tool_yaw: 0.0                          # simulation choice (rad): yaw of actor tool0 about world z for every skill
+                                         # pose (tool0 z axis points down: R = Rz(tool_yaw) Rx(pi))
+  ptp_velocity_scaling: 0.5              # simulation choice
+  ptp_acceleration_scaling: 0.5
+  ptp_empty_velocity_scaling: 0.75       # simulation choice (Adi 2026-12-06: faster robot): PTP moves with an empty
+  ptp_empty_acceleration_scaling: 0.75   # gripper (transits, home, Helper); moves with a cube keep ptp_*_scaling
+                                         # 1.0 aborted a transit (PATH_TOLERANCE_VIOLATED) in 1 of 9 validation episodes
+  carry_ompl_scaling: 0.2                 # simulation choice: OMPL velocity and acceleration factor while a cube is held
+                                         # (on top of the PTP scaling); 1.0 threw the cube in 5 of 34 OMPL transports
+  lin_velocity_scaling: 0.2              # moves at hover / grasp height
+  lin_acceleration_scaling: 0.2
+  planning_time: 5.0                     # s per MoveIt request
+  plan_attempts: 3                       # OMPL attempts (pose goal) after a failed Pilz PTP
+  approach_ik_seeds: 12                  # random IK seeds when the descent does not plan from Pilz's PTP branch
+  approach_ik_seed: 0                    # RNG seed of those IK seeds
+  approach_ik_seed_spread: 1.0           # rad, IK seeds are actor_home + uniform(-spread, spread) per joint
+  actor_home_after: false                # true: probe and pick_place end with the Actor at actor_home. false (Adi
+                                         # 2026-12-05): the next skill starts where the last one ended; the reset still
+                                         # sends both arms to their start configurations
+  service_timeout_s: 120.0               # s (wall) per skill call
+  home_skip_tol: 0.01                     # rad, /actor/home does nothing when every Actor joint is this close
+  hover_height: 0.12                     # m, grasp/probe TCP above table_top_z for the approach (= checks hover)
+  # probe (K10)
+  # The lab probe ([OL] manipulation_controller_2fg.py:286-337 sense_height_tilted): gripper closed, TCP at the tip
+  # of one finger (tcp_probe_xyz), the tool tilted (geometry_and_transforms.py:119-134 get_tilted_pose_6d_for_sensing:
+  # euler 'xyz' [-0.8 pi, 0.15 pi, rz] in the robot base frame, rz = 0 when |y_base| < 0.4 m else pi, 'only correct
+  # for ur5e_2', the Actor), then straight down until contact at min(linear_speed, 0.04) m/s; height = TCP z.
+  # The tilt makes the fingertip corner the lowest point of the gripper, so the probe touches like a point.
+  probe_tilt: true
+  probe_tilt_euler_xy: [-2.5132741228718345, 0.47123889803846897]   # [OL] [-0.8 pi, 0.15 pi] rad
+  probe_tilt_rz_y_limit: 0.4             # [OL] m
+  probe_start_height: 0.15               # [OL] m, probe TCP above table_top_z before the descent (start_height=0.15)
+  probe_min_height: 0.005                # m, probe TCP (= fingertip): lowest point of the descent, below
+                                         # probe_occupied_threshold so an empty point reads unoccupied (simulation
+                                         # choice; the lab descends until the table stops it)
+  probe_descent_speed: 0.04              # [OL] m/s, min(linear_speed, 0.04)
+  probe_hold_s: 0.05                     # s, on contact the arm controller gets a hold goal reached in this time
+  probe_occupied_threshold: 0.0415       # m, occupied = stop_height > threshold. Measured by a region scan
+                                         # (2026-12-10): the fingertip corner on the top face
+                                         # stops at 43 mm, at the edge of the face at 41-42 mm; 41.5 mm puts the
+                                         # occupied edge at 20-22 mm from the cube centre in both rz zones.
+  probe_contact_topic: /actor/finger_contacts   # bridged from Gazebo contact sensors on both fingers
+  # stop the descent on any Actor contact (arm links and gripper body as well as the fingers), as the lab's
+  # force-limited descent does; without it, 30 steps in 40 test episodes moved a cube by 2-36 mm without a finger
+  # contact (the tilted gripper body pushed it)
+  probe_stop_on_arm_contact: true
+  arm_contact_topic: /actor/arm_contacts        # bridged from contact sensors on these Actor links (Gate 3)
+  arm_contact_links: [shoulder_link, upper_arm_link, forearm_link, wrist_1_link, wrist_2_link, wrist_3_link]
+  probe_cube_moved_tol: 0.002            # m, a cube that moved more than this during a probe is reported
+  # pick and place
+  grasp_height: 0.010                    # [OL] m, grasp TCP (= fingertip) above table_top_z: the lab descends until
+                                         # the fingertips touch the table and retracts 1 cm (pick_up, :190-197); the
+                                         # plates cover 10-45 mm above the table
+  place_height: 0.015                    # m, grasp TCP above table_top_z when releasing at the goal (cube 5 mm above
+                                         # the table; the lab descends until contact; simulation choice)
+  descend_reach_tol: 0.003              # m, simulation choice: a grasp descent that MoveIt cancelled (wall-time
+                                         # monitoring, sim slower than real time) counts as reached within this distance
+  gripper_move_s: 1.5                    # s (sim), finger move duration
+  grasp_closed_margin: 0.001             # m: grasped if a finger stops more than this outside `closed`
+  goal_tol: 0.03                         # [VERIFY] m, delivered if a cube centre is this close to goal_xy after release:
+                                         # 1.5 cube edges; the core counts a delivery when the grasped cube is released
+                                         # over the goal, it has no tolerance of its own
+  attach_grasped_cube: true              # attach a box of the cube size to the gripper in the planning scene while held
+  # detection
+  image_settle_s: 0.5                    # s (sim) after the Helper is still, before the frame is taken
+  image_timeout_s: 30.0                  # s (wall) for a fresh RGB-D frame
+  min_top_px: 10                         # top-face pixels needed for a cube centre
+  top_face_band: 0.002                   # m: back-projected colour pixels within this of the cube top height are the
+                                         # top face (edge / 8 = 5 mm took in side-face pixels: bias 2.8 mm towards the
+                                         # camera in Gate 3, run 1). Depth is noise-free in the twin (depth_noise_std 0)
+  # Cube detector. lab_bbox: the lab's estimator ([OL] CRS/vision/image_block_position_estimator.py
+  # get_block_positions_depth: detector box centre, mean depth in a window, face-to-centre offset), with the colour
+  # segmentation in place of the learned detector. top_face: the top-face centroid (nearly exact in
+  # simulation, no lab counterpart).
+  detector: lab_bbox
+  bbox_detector:
+    jitter_px: 2.0                       # [VERIFY] assumption: sd of each box edge of the learned detector (px); not
+                                         # measured in the lab
+    win_div: 3                           # [OL] window half size = clip(ceil(box size / 3), 3, 6) px
+    win_min: 3                           # [OL]
+    win_max: 6                           # [OL]
+    offset_max_factor: 1.1               # [OL] face-to-centre offset between 1.0 and 1.1 x half the edge
+    min_blob_px: 30                      # simulation choice: colour pixels needed for a box
+  # Sensor noise added to every rendered frame (Gazebo renders noise-free images). Seeded per call by the caller
+  # (Detect/MeasureRef noise_seed; -1 = noise-free). Depth: sd = z^2 * subpixel / (f * baseline), the RealSense D400
+  # RMS depth error model (Intel, 'Tuning depth cameras for best performance'); about 0.7 mm at 0.7 m.
+  sensor_noise:
+    enabled: true
+    depth_subpixel: 0.08                 # [VERIFY] Intel typical subpixel RMS for a textured scene (0.05-0.1)
+    depth_baseline_m: 0.055              # D415 stereo baseline (Intel datasheet)
+    depth_f_px: 1005.0                   # D415 depth focal length at 1280 px width, 65 deg horizontal FOV (datasheet)
+    rgb_std: 2.0                         # [VERIFY] assumption: colour sensor noise, 8-bit levels per channel
+  park_helper: false                     # true: Helper to helper_home after every detect (real lab, if needed)
+  detect_pose_tol: 0.01                  # rad: Helper counts as at helper_detect within this
+  # Gate 3 test inputs . All simulation choices.
+  gate3:
+    monitor_period_s: 0.5                # s (sim time), Helper-Actor gap sampling during Gate 3
+    pick_min_share: 0.9                  # Gate 3: at least 9 of 10 delivered
+    stored_tol: 1.0e-9                   # m, stored chain = D . true point
+    seed: 3103
+    n_probe_each: 10                     # probes on a cube and empty probes, 10 each
+    probe_cubes: 3                       # cubes per probe episode
+    on_cube_jitter: 0.01                 # m, probe point uniform within +- this of a cube centre
+    empty_clearance: 0.06                # m, empty probe points at least this far from every cube centre
+    inset: 0.12                          # m from the workspace edges (= checks.tag_test_inset: keeps the tags visible)
+    dev_xy_max: 0.05                     # m, D translation uniform in +- this
+    dev_yaw_max: 0.10                    # rad, D yaw uniform in +- this
+    n_pick: 10
+    n_detect: 10
+    detect_m: [2, 5]                     # cubes per detection frame (inclusive)
+    match_radius: 0.03                   # m, a detection within this of a ground-truth cube counts as found
+  demo:                                  # demo_episode 
+    m: 3                                 # cubes per episode

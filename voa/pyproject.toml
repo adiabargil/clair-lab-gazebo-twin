@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voa_core"
+version = "0.1.0"
+description = "Value of Assistance under uncertain extrinsic calibration: POMDP, beliefs and planners for the CLAIR lab tabletop task"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.21",
+    "scipy>=1.8",
+    "pyyaml>=5.4",
+    "pomdp-py>=1.3.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+plots = ["matplotlib>=3.5"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# ROS Humble pytest plugins leak in through PYTHONPATH when ROS is sourced; the core never uses ROS.
+addopts = "-p no:launch_testing -p no:launch_ros -p no:ament_lint -p no:ament_copyright -p no:ament_pep257 -p no:ament_xmllint -p no:ament_flake8"

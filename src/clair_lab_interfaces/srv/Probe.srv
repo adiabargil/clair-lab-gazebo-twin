@@ -1,0 +1,11 @@
+# /actor/probe: probe the table at planar (x, y) in world with the closed 2FG7 (probe TCP); contract K10
+float64 x
+float64 y
+---
+bool ok
+string message
+bool occupied           # stop_height > probe_occupied_threshold
+float64 stop_height     # probe TCP height above table_top_z where the descent stopped (contact or lowest point)
+bool contact            # a finger contact stopped the descent
+string contact_with     # Gazebo collision touched first (diagnostics)
+float64 cube_shift      # largest planar cube displacement during the probe, from ground truth (diagnostics, m)

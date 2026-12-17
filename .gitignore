@@ -1,0 +1,11 @@
+build/
+install/
+log/
+src/external/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+voa/.venv/
+voa/runs/
+runs/
+voa/.ros_pyext/

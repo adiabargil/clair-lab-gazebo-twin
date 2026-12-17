@@ -1,0 +1,5 @@
+# GazeboBackend (physical mode) settings. All simulation choices (2026-12-05).
+match_tol: 0.03      # m: a detection is associated with the nearest cube within this (true chain; log only)
+reset_tol: 0.005     # m: after a reset every cube must be this close to its episode position (world_node cube_pos_tol,
+                     # the same check inside the reset)
+check_retries: 2     # a reference tag not detected (e.g. hidden by a cube) is measured on up to this many new frames

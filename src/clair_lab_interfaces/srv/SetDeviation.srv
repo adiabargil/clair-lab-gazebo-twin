@@ -1,0 +1,8 @@
+# Set the planar deviation D: static TF world -> helper_base_stored = (dev_x, dev_y, 0, yaw dev_yaw). A Helper
+# measurement of p reported through helper_base_stored is then D . p. m, rad.
+float64 dev_x
+float64 dev_y
+float64 dev_yaw
+---
+bool ok
+string message

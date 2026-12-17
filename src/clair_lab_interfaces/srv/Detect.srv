@@ -1,0 +1,10 @@
+# /helper/detect: one RGB-D frame from helper_detect; cube centres mapped through the STORED chain (= D . p)
+int64 noise_seed        # seed of the sensor and detector noise of this call; -1 = noise-free (skills sensor_noise)
+---
+bool ok
+string message
+float64[] x             # stored chain (what the core receives), ordered by x then y
+float64[] y
+float64[] x_true        # true chain, diagnostics only (same order)
+float64[] y_true
+int64 stamp_ns          # sim time of the frame kept for /helper/measure_ref

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>clair_lab_skills</name>
+  <version>0.1.0</version>
+  <description>Skills of the CLAIR lab twin on MoveIt 2: /actor/probe, /actor/pick_place, /helper/detect, /helper/measure_ref.</description>
+  <maintainer email="noreply@example.com">CLAIR Lab</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>clair_lab_gazebo</exec_depend>
+  <exec_depend>clair_lab_moveit_config</exec_depend>
+  <exec_depend>clair_lab_interfaces</exec_depend>
+  <exec_depend>control_msgs</exec_depend>
+  <exec_depend>moveit_msgs</exec_depend>
+  <exec_depend>ros_gz_interfaces</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>trajectory_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
