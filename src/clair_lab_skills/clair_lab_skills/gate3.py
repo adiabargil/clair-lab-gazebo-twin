@@ -332,10 +332,15 @@ def main(argv=None):
         checks["detect"] = (summary["detect_stored_residual_max_m"] is not None
                             and summary["detect_stored_residual_max_m"] < g3["stored_tol"])
     print("GATE3_SUMMARY " + json.dumps(summary))
-    print("GATE3_CHECKS " + json.dumps(checks))
-    ex.shutdown()
-    rclpy.shutdown()
-    raise SystemExit(0 if all(checks.values()) else 1)
+    print("GATE3_CHECKS " + json.dumps(checks), flush=True)
+    code = 0 if all(checks.values()) else 1
+    try:
+        ex.shutdown(timeout_sec=5.0)
+        rclpy.shutdown()
+    finally:
+        # the result is decided; rclpy can abort in C++ while the spin thread winds down ("terminate called without
+        # an active exception", seen on a CI runner), which must not change the exit code
+        os._exit(code)
 
 
 if __name__ == "__main__":
