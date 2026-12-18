@@ -99,11 +99,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--params", default=str(PARAMS))
     ap.add_argument("--out", default="lab_layout_top_view.png")
+    ap.add_argument("--cubes", default="", help='cubes on the table, "x1,y1;x2,y2" (world, m), numbered on the map')
+    ap.add_argument("--inset", default="", help="a Helper camera image taken with these cubes (shown at the lower "
+                                                "right, cube numbers projected into it)")
     a = ap.parse_args(argv)
     p = yaml.safe_load(open(a.params, encoding="utf-8"))
 
-    fig, ax = plt.subplots(figsize=(9.5, 9.5))
-    xlim, ylim = (-1.5, 1.05), (-2.0, 0.5)
+    # with an inset the map is widened to the right, where the inset sits next to the Helper's table
+    xlim, ylim = ((-1.5, 2.0) if a.inset else (-1.5, 1.05)), (-2.0, 0.5)
+    fig, ax = plt.subplots(figsize=(9.5 * (xlim[1] - xlim[0]) / 2.55 * 0.92, 9.5) if a.inset else (9.5, 9.5))
 
     tables = {}
     for name, t in p["tables"].items():
@@ -166,6 +170,31 @@ def main(argv=None):
             ax.plot(*tool[:2], "s", color="m", ms=7, zorder=9)
             ax.annotate(f"Actor tool0 at start, z = {tool[2]:.2f} m", tool[:2], xytext=(8, -2),
                         textcoords="offset points", color="m", fontsize=8.5, va="top")
+
+    cubes = [tuple(map(float, c.split(","))) for c in a.cubes.split(";") if c.strip()]
+    edge = p["objects"]["cube"]["edge"]
+    for k, (x, y) in enumerate(cubes, 1):
+        ax.add_patch(Rectangle((x - edge / 2, y - edge / 2), edge, edge, fc="#d98c33", ec="#6b3f0e", zorder=9))
+        ax.annotate(str(k), (x, y), xytext=(6, 4), textcoords="offset points", fontsize=9, weight="bold",
+                    color="#6b3f0e", zorder=9)
+    if a.inset:
+        img = plt.imread(a.inset)
+        h, w = img.shape[:2]
+        x0, x1, ytop = -0.1, 1.97, -0.78
+        ins = ax.inset_axes([x0, ytop - (x1 - x0) * h / w, x1 - x0, (x1 - x0) * h / w], transform=ax.transData,
+                            zorder=10)
+        ins.imshow(img)
+        ins.set_xticks([])
+        ins.set_yticks([])
+        cam = p["helper_camera"]
+        fx, cx, cy = cam["fx"], (cam["width"] - 1) / 2, (cam["height"] - 1) / 2
+        for k, (x, y) in enumerate(cubes, 1):
+            q = rot.T @ (np.array([x, y, p["table_top_z"] + edge]) - centre)
+            u, v = fx * q[0] / q[2] + cx, fx * q[1] / q[2] + cy
+            ins.annotate(str(k), (u * w / cam["width"], v * h / cam["height"]), xytext=(0, 14),
+                         textcoords="offset points", ha="center", fontsize=9, weight="bold", color="white",
+                         bbox=dict(boxstyle="circle,pad=0.15", fc="#6b3f0e", ec="none"))
+        ins.set_title(f"what the Helper camera sees from here ({len(cubes)} cubes, Gazebo render)", fontsize=9)
 
     ax.set_xlim(*xlim)
     ax.set_ylim(*ylim)
