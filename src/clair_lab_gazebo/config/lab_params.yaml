@@ -77,6 +77,18 @@ table_top_z: 0.0
 # Floor to table top. [OL] MuJoCo scene floor at z = -0.8, tops at +0.005, legs 0.8 m
 # (CRS/ur/mujoco_simulation/mujoco_env/assets/scenes/clairlab/scene.xml:22-40). Model value [P30 3]. UNMEASURED.
 table_height: 0.80
+# Shape of both tables in Gazebo (visual and physics; the MoveIt planning scene keeps each table as one box, the arms
+# never reach under a table). Simulation choices, UNMEASURED: a generic lab table, to be replaced by measured values
+# or a mesh of the lab tables.
+table_geometry:
+  top_thickness: 0.03         # m, top slab; its top face is table_top_z
+  leg_size: 0.05              # m, square legs
+  leg_inset: 0.08             # m, from a table edge to the outer face of a leg (clear of the walls that cut into
+                              # table1 and table2)
+  apron_height: 0.08          # m, frame boards under the top, between the legs
+  apron_thickness: 0.02       # m
+  top_color: [0.55, 0.42, 0.3]
+  frame_color: [0.32, 0.33, 0.35]
 
 keepout_boxes: {}              # static obstacles. The UR3 keep-out box of the old library ((-0.725, -0.007, 0.5),
                               # 0.45 x 0.45 x 1.0 m, [OLM]) was removed: lab decision 2026-12-02, the UR3 is no longer in the lab.

@@ -10,7 +10,7 @@ ROS 2 Humble package that reproduces the CLAIR lab robot cell in Gazebo Fortress
 - **Actor** `ur5e_2` (prefix `actor_`) at (-0.76, -1.31), yaw pi, with the OnRobot 2FG7 from the public
   `onrobot_2fg7_description` (touchlab-avatarx, MIT; fetched by `setup.sh`): meshes, finger travel 11.5 to
   30.5 mm from the axis, masses (fingers UNMEASURED). Starts at the lab home configuration, out of the camera's view.
-- table1, table2, the three walls of the old Klampt world, the workspace outline, the goal marker, and 1 or 2
+- table1 and table2 (top slab, apron and four legs; shape in `table_geometry`, not measured yet), the three walls of the old Klampt world, the workspace outline, the goal marker, and 1 or 2
   AprilTags tag36h11, 60 mm, ID 0 at p_ref,1 and ID 1 at p_ref,2 (`ref_points:=1|2`), textures written by the generator.
 - One `ros2_control` plugin for the cell: `helper_joint_trajectory_controller`, `actor_joint_trajectory_controller`,
   `actor_gripper_controller`, `joint_state_broadcaster`.

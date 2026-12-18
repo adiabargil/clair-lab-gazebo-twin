@@ -143,6 +143,32 @@ def _box_link(name, size, pose, color, collision=True, alpha=1.0, mass=None):
             f"<material><ambient>{c} {alpha}</ambient><diffuse>{c} {alpha}</diffuse></material>{tr}</visual></link>")
 
 
+def table_links(p: dict, name: str, t: dict) -> str:
+    """Links of one table: a top slab whose top face is at table_top_z, an apron of four boards under its edges and
+    four legs down to the floor (table_geometry in lab_params.yaml). Every part has collision."""
+    g = p["table_geometry"]
+    top, h = p["table_top_z"], p["table_height"]
+    cx, cy = t["center_xy"]
+    sx, sy = t["size_xy"]
+    tt, leg, inset = g["top_thickness"], g["leg_size"], g["leg_inset"]
+    ah, at = g["apron_height"], g["apron_thickness"]
+    wood, metal = tuple(g["top_color"]), tuple(g["frame_color"])
+    links = [_box_link(f"{name}_top", (sx, sy, tt), (cx, cy, top - tt / 2, 0, 0, 0), wood)]
+    # leg centres, inset from the top's edges
+    lx, ly = sx / 2 - inset - leg / 2, sy / 2 - inset - leg / 2
+    leg_h = h - tt
+    for i, (dx, dy) in enumerate(((1, 1), (1, -1), (-1, -1), (-1, 1))):
+        links.append(_box_link(f"{name}_leg{i + 1}", (leg, leg, leg_h),
+                               (cx + dx * lx, cy + dy * ly, top - tt - leg_h / 2, 0, 0, 0), metal))
+    # apron boards between the legs, flush with the legs' outer faces
+    z = top - tt - ah / 2
+    ox, oy = lx + leg / 2 - at / 2, ly + leg / 2 - at / 2
+    for k, (pos, size) in enumerate((((cx, cy + oy), (2 * lx, at, ah)), ((cx, cy - oy), (2 * lx, at, ah)),
+                                     ((cx + ox, cy), (at, 2 * ly, ah)), ((cx - ox, cy), (at, 2 * ly, ah)))):
+        links.append(_box_link(f"{name}_apron{k + 1}", size, (*pos, z, 0, 0, 0), metal))
+    return "".join(links)
+
+
 def _static_model(name, links_xml):
     return f"<model name='{name}'><static>true</static>{links_xml}</model>"
 
@@ -197,12 +223,9 @@ def build_world_sdf(p: dict, n_ref: int, flavor: str = "fortress", tag_dir: str 
         "<visual name='v'><geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry>"
         "<material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material></visual>"
         "</link></model>")
-    # tables
+    # tables: top slab, apron (frame under the top) and four legs; the top face stays at table_top_z
     for name, t in p["tables"].items():
-        cx, cy = t["center_xy"]
-        sx, sy = t["size_xy"]
-        models.append(_static_model(name, _box_link(name, (sx, sy, h), (cx, cy, top - h / 2, 0, 0, 0),
-                                                    (0.55, 0.42, 0.3))))
+        models.append(_static_model(name, table_links(p, name, t)))
     # keep-out boxes (collision on, translucent)
     for name, k in p.get("keepout_boxes", {}).items():
         models.append(_static_model(name, _box_link(name, k["size"], (*k["center"], 0, 0, 0), (0.9, 0.1, 0.1),
