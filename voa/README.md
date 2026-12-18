@@ -21,6 +21,9 @@ Planners: `greedy` (one-step lookahead over the belief) and `pomcp` (Monte Carlo
 VOA of an agent is the mean over seeds of its return minus the return of `none` on the same seed (common random
 numbers), following Goshen and Keren (CoRL 2025).
 
+Code comments cite the design notes the core was developed against (for example `spec 02 6.3`, decisions `D18`,
+changes `E6`); those notes are not part of this repository, and every rule they set is implemented and tested here.
+
 ## Layout
 
 | Path | What |

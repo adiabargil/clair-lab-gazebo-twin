@@ -189,7 +189,7 @@ def _pre_task_belief(lab, exp, plan, level, seed, n=1):
 
 @pytest.mark.parametrize("level", ["St0y5", "St0.08y5", "St0.05y3"])
 def test_psi_pool_ess(lab, exp09, level, capsys):
-    """Recorded diagnostic only (Adi 2026-12-02, P3-1 option (a)): no threshold; ESS goes to the smoke report and F9."""
+    """Recorded diagnostic only (design decision 2026-12-02): no threshold; ESS goes to the smoke report and F9."""
     ess = [_pre_task_belief(lab, exp09, "check_info_n2", level, s).dev_belief.psi_pool_ess(np.random.default_rng(0))
            for s in range(10000, 10010)]
     with capsys.disabled():

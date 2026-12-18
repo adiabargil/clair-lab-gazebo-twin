@@ -81,7 +81,8 @@ ros2 service call /clair_lab/reset_episode clair_lab_interfaces/srv/ResetEpisode
   "{cube_x: [-0.80, -0.62], cube_y: [-0.90, -0.65], dev_x: 0.02, dev_y: 0.0, dev_yaw: 0.03}"
 ```
 
-Self-test of the whole stack (generate, launch, frames, camera, tags, services, MoveIt, skills; about 5 minutes):
+Self-test of the whole stack (generate, launch, frames, camera, tags, services, MoveIt, skills; about 5 minutes on
+an 8-core machine, about 20 on a GitHub runner):
 
 ```bash
 bash src/clair_lab_gazebo/scripts/smoke_test.sh      # exit code 0 = every check passed

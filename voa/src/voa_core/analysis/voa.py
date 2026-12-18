@@ -15,7 +15,7 @@ assistance actions (e.g. a heuristic such as h_FO) with the *empirical* VOA E of
   counts as a **disagreement** (0). NaN if P is empty. Averaged over beliefs by the caller.
 - Normalized Regret: (VOA(a*_E) - VOA(a*_h)) / (max VOA - min VOA), with VOA the empirical mean, a*_E the empirical best
   and a*_h the predicted best: the first action of `_ranked(h)`, i.e. ties for the best broken by the action id
-  (`str(a)`, ascending), the same rule as Top-k (Adi's decision on D18, 2026-11-18: one tie-break everywhere).
+  (`str(a)`, ascending), the same rule as Top-k (design decision D18, 2026-11-18: one tie-break everywhere).
   0 when every action has the same VOA.
 - Top-k Accuracy: |T_k^E  intersect  T_k^h| / k. Each T_k holds exactly k actions: sort by value (descending), ties broken by
   the action id (`str(a)`, ascending), take the first k. T_k^E is **not** extended with ties at the k-th value.

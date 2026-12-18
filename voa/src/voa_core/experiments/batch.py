@@ -1,4 +1,4 @@
-"""Spec 09 2e (change E): the batch runner behind `scripts/run_batch.py`.
+"""The multi-process batch runner behind `scripts/run_experiment.py` (design note spec 09 2e, change E).
 
 A batch is a list of run units (one subdirectory each, its own resolved config with task.horizon = the unit horizon).
 A unit holds cells (one `Condition` each) and one seed list shared by all its cells (pairing). A job is (unit, cell,

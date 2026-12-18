@@ -280,7 +280,7 @@ class ParticleBelief(Belief):
         1/2, re-drawn uniformly in the footprint box around a random contact probe; the configurations consistent with
         the history and the spacing are kept. Only a proposal, as the single-slot repair: Gibbs/MH moves follow.
 
-        Note (Adi, 2026-11-18, D25 kept): this is a proposal **without an MH correction**. The kept configurations are
+        Note (design decision D25, 2026-11-18): this is a proposal **without an MH correction**. The kept configurations are
         consistent with the history but are not reweighted by target / proposal density, so the repaired set is exact
         only after the following Gibbs/MH moves have mixed it. Reached in 1 of 17,600 episodes of the prompt 07 grid."""
         contacts = np.array([(a.x, a.y) for a, o in self.history if isinstance(a, Sense) and o.occupied], dtype=float)

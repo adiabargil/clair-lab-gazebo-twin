@@ -79,7 +79,7 @@ table_top_z: 0.0
 table_height: 0.80
 
 keepout_boxes: {}              # static obstacles. The UR3 keep-out box of the old library ((-0.725, -0.007, 0.5),
-                              # 0.45 x 0.45 x 1.0 m, [OLM]) was removed: Adi 2026-12-02, the UR3 is no longer in the lab.
+                              # 0.45 x 0.45 x 1.0 m, [OLM]) was removed: lab decision 2026-12-02, the UR3 is no longer in the lab.
 
 # Room walls (static, collision on). [OL] CRS/planning/motion/klampt_world.xml:14-26: position + unit cube scaled by
 # size and translated by (0, 0, 1.0). Monitors, stands and today's layout: no source [P30 13]. UNMEASURED (the old model
@@ -106,7 +106,7 @@ objects:
     edge: 0.04                # [LAB] 4 cm wooden cube (half-size 0.02; [OL] MuJoCo scene.xml:43-58)
     # [VERIFY] UNMEASURED, no source [P30 7] (about 40 g for 64 cm^3 of wood; MuJoCo used its default density, 64 g).
     mass: 0.04
-    # Rubber fingertip pads on wood: 1.0 (Adi 2026-12-05 accepted 1.0; was 1.5 on 2026-12-04, 0.8 before). DART takes
+    # Rubber fingertip pads on wood: 1.0 (lab decision 2026-12-05; was 1.5 on 2026-12-04, 0.8 before). DART takes
     # the smaller of the two coefficients at a contact, so the cube and the fingertips are set together. With 0.8 and a
     # position-controlled grip a grasped cube was lost in transit once in each full Gate 3 run; the grip is now
     # force-limited at the lab's 20 N (actor_gripper.grasp_force_real).
@@ -206,7 +206,7 @@ actor_gripper:
   # collision of each finger: boxes [centre xyz, size xyz] in the finger mesh frame (bounding boxes of the plate and of
   # the mount block of finger_link.stl). The mesh itself as collision slowed Gazebo to RTF 0.0014 while a cube was
   # clamped (DART mesh-box contacts).
-  finger_friction: 1.0         # rubber fingertip pads (Adi 2026-12-05); see objects.cube.friction
+  finger_friction: 1.0         # rubber fingertip pads (lab decision 2026-12-05); see objects.cube.friction
   finger_collision_boxes:
     - [[0.0085, 0.0, 0.0277], [0.005, 0.032, 0.035]]     # plate, z 0.0102-0.0452
     - [[0.0014, 0.0, 0.0052], [0.0192, 0.0274, 0.010]]   # mount block, z 0.0002-0.0102
@@ -242,10 +242,10 @@ world_node:
 
 sim:
   physics_step: 0.001         # simulation choice (s); Gazebo default
-  real_time_factor: 0.0       # 0 = as fast as the CPU allows (Adi 2026-12-05: speed up the batch). Physics is
+  real_time_factor: 0.0       # 0 = as fast as the CPU allows (lab decision 2026-12-05: speed up the batch). Physics is
                               # unchanged (same physics_step); only the wall-clock pacing goes. Was 1.0 [P30 Phase 2]
   lazy_camera: true           # bridge subscribes to Gazebo topics only while a ROS subscriber exists: the RGB-D
-                              # sensor renders only while the skills take a frame (Adi 2026-12-05)
+                              # sensor renders only while the skills take a frame (lab decision 2026-12-05)
 
 render:
   engine: ogre2               # ogre2 works headless (EGL) under software GL [P30 12]
@@ -335,13 +335,13 @@ moveit:
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Skills . Every tolerance and timeout of clair_lab_skills. Reported positions are planar x, y in
-# world. [K10] = SIMULATION_README contract item K10.
+# world. [K10] = item K10 of the skills contract in the original design notes (probe semantics).
 skills:
   tool_yaw: 0.0                          # simulation choice (rad): yaw of actor tool0 about world z for every skill
                                          # pose (tool0 z axis points down: R = Rz(tool_yaw) Rx(pi))
   ptp_velocity_scaling: 0.5              # simulation choice
   ptp_acceleration_scaling: 0.5
-  ptp_empty_velocity_scaling: 0.75       # simulation choice (Adi 2026-12-06: faster robot): PTP moves with an empty
+  ptp_empty_velocity_scaling: 0.75       # simulation choice (lab decision 2026-12-06: faster robot): PTP moves with an empty
   ptp_empty_acceleration_scaling: 0.75   # gripper (transits, home, Helper); moves with a cube keep ptp_*_scaling
                                          # 1.0 aborted a transit (PATH_TOLERANCE_VIOLATED) in 1 of 9 validation episodes
   carry_ompl_scaling: 0.2                 # simulation choice: OMPL velocity and acceleration factor while a cube is held
@@ -353,7 +353,7 @@ skills:
   approach_ik_seeds: 12                  # random IK seeds when the descent does not plan from Pilz's PTP branch
   approach_ik_seed: 0                    # RNG seed of those IK seeds
   approach_ik_seed_spread: 1.0           # rad, IK seeds are actor_home + uniform(-spread, spread) per joint
-  actor_home_after: false                # true: probe and pick_place end with the Actor at actor_home. false (Adi
+  actor_home_after: false                # true: probe and pick_place end with the Actor at actor_home. false (lab decision
                                          # 2026-12-05): the next skill starts where the last one ended; the reset still
                                          # sends both arms to their start configurations
   service_timeout_s: 120.0               # s (wall) per skill call
