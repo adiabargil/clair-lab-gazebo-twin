@@ -21,8 +21,9 @@ ROS 2 Humble package that reproduces the CLAIR lab robot cell in Gazebo Fortress
   `/clair_lab/reset_episode`, `/clair_lab/set_deviation`, `/clair_lab/get_ground_truth` (types in
   `clair_lab_interfaces`).
 
-Top view of the generated layout: `docs/images/lab_layout_top_view.png` (camera footprints at `q_detect_full`, yellow, and at the
-old `Q_FOR_DETECTION`, grey).
+Top view of the layout: `docs/images/lab_layout_top_view.png`, drawn from `lab_params.yaml` by
+`python3 scripts/plot_layout.py --out <png>` (numpy, pyyaml, matplotlib; no ROS). It shows the Helper camera at its
+start configuration: the viewing pyramid seen from above, the optical axis and the part of the table in the image.
 
 ## Frames and units (same as the VOA core)
 

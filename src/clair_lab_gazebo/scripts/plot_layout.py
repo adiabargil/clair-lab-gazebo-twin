@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Top view of the CLAIR lab twin, drawn from lab_params.yaml (no ROS, no Gazebo needed).
+
+    python3 src/clair_lab_gazebo/scripts/plot_layout.py --out docs/images/lab_layout_top_view.png
+
+Draws the tables, walls, workspace, AprilTag reference points, goal, both robot bases and the view of the Helper's
+wrist camera at its start configuration: the camera's viewing pyramid seen from above (light) and the part of the
+table it sees (darker). The camera pose comes from the nominal UR5e kinematics (DH parameters of ur_description) and
+the camera mount of lab_params.yaml; it agrees with the TF of the running twin to well below a millimetre.
+Needs numpy, pyyaml and matplotlib.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import yaml  # noqa: E402
+from matplotlib.patches import Circle, Polygon, Rectangle  # noqa: E402
+
+PARAMS = Path(__file__).resolve().parents[1] / "config" / "lab_params.yaml"
+
+# UR5e nominal DH parameters (ur_description, config/ur5e/default_kinematics.yaml)
+UR5E_DH = {"d": [0.1625, 0.0, 0.0, 0.1333, 0.0997, 0.0996],
+           "a": [0.0, -0.425, -0.3922, 0.0, 0.0, 0.0],
+           "alpha": [math.pi / 2, 0.0, 0.0, math.pi / 2, -math.pi / 2, 0.0]}
+
+
+def ur_fk(q) -> np.ndarray:
+    """4x4 pose of tool0 (flange) in the UR controller base frame."""
+    t = np.eye(4)
+    for i, qi in enumerate(q):
+        ct, st = math.cos(qi), math.sin(qi)
+        ca, sa = math.cos(UR5E_DH["alpha"][i]), math.sin(UR5E_DH["alpha"][i])
+        a, d = UR5E_DH["a"][i], UR5E_DH["d"][i]
+        t = t @ np.array([[ct, -st * ca, st * sa, a * ct],
+                          [st, ct * ca, -ct * sa, a * st],
+                          [0.0, sa, ca, d],
+                          [0.0, 0.0, 0.0, 1.0]])
+    return t
+
+
+def base_pose(robot: dict) -> np.ndarray:
+    """UR controller base frame in world (lab_params pose convention ur_base)."""
+    c, s = math.cos(robot["yaw"]), math.sin(robot["yaw"])
+    t = np.eye(4)
+    t[:3, :3] = [[c, -s, 0], [s, c, 0], [0, 0, 1]]
+    t[:3, 3] = robot["xyz"]
+    return t
+
+
+def camera_pose(p: dict, q) -> tuple[np.ndarray, np.ndarray]:
+    """Camera optical centre and rotation (columns: image x, image y, optical axis) in world."""
+    helper = next(r for r in p["robots"].values() if r["role"] == "helper")
+    cam = p["helper_camera"]
+    t = base_pose(helper) @ ur_fk(q)
+    mount = np.add(cam["mount_nominal_xyz"], cam["mount_correction_xyz"])
+    z = np.asarray(cam["optical_axis_in_tool0"], float)
+    x = np.asarray(cam["image_x_in_tool0"], float)
+    r_tool = np.column_stack([x, np.cross(z, x), z])
+    return t[:3, :3] @ mount + t[:3, 3], t[:3, :3] @ r_tool
+
+
+def ground_corners(p: dict, centre: np.ndarray, rot: np.ndarray) -> list[np.ndarray]:
+    """Where the rays through the four image corners meet the table plane (rendered intrinsics)."""
+    c = p["helper_camera"]
+    fx, cx, cy = c["fx"], (c["width"] - 1) / 2, (c["height"] - 1) / 2
+    out = []
+    for u, v in [(0, 0), (c["width"], 0), (c["width"], c["height"]), (0, c["height"])]:
+        d = rot @ np.array([(u - cx) / fx, (v - cy) / fx, 1.0])
+        if d[2] >= 0:
+            raise ValueError("an image corner looks at or above the horizon; the footprint is unbounded")
+        s = (p["table_top_z"] - centre[2]) / d[2]
+        out.append(centre + s * d)
+    return out
+
+
+def convex_hull(pts: np.ndarray) -> np.ndarray:
+    pts = sorted(map(tuple, pts))
+
+    def half(seq):
+        h = []
+        for q in seq:
+            while len(h) >= 2 and ((h[-1][0] - h[-2][0]) * (q[1] - h[-2][1])
+                                   - (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0])) <= 0:
+                h.pop()
+            h.append(q)
+        return h[:-1]
+    return np.array(half(pts) + half(pts[::-1]))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--params", default=str(PARAMS))
+    ap.add_argument("--out", default="lab_layout_top_view.png")
+    a = ap.parse_args(argv)
+    p = yaml.safe_load(open(a.params, encoding="utf-8"))
+
+    fig, ax = plt.subplots(figsize=(9.5, 9.5))
+    xlim, ylim = (-1.5, 1.05), (-2.0, 0.5)
+
+    tables = {}
+    for name, t in p["tables"].items():
+        (x, y), (w, h) = t["center_xy"], t["size_xy"]
+        tables[name] = Rectangle((x - w / 2, y - h / 2), w, h, fc="#e8dcc8", ec="#8a7350", lw=1.2, zorder=1)
+        ax.add_patch(tables[name])
+        ax.text(x, y + h / 2 - 0.05, name, ha="center", va="top", fontsize=10, color="#5b4a33")
+    for name, wl in p["walls"].items():
+        (x, y, _), (w, h, _) = wl["center"], wl["size"]
+        ax.add_patch(Rectangle((x - w / 2, y - h / 2), w, h, fc="#555", ec="#555", zorder=6))
+        ax.annotate(name, (x, y), xytext=(4, 4), textcoords="offset points", fontsize=8, color="#444")
+
+    # camera at the Helper's start configuration
+    helper = next(r for r in p["robots"].values() if r["role"] == "helper")
+    centre, rot = camera_pose(p, helper["initial_joints"])
+    corners = ground_corners(p, centre, rot)
+    foot = np.array([c[:2] for c in corners])
+    pyramid = convex_hull(np.vstack([foot, centre[:2]]))
+    ax.add_patch(Polygon(pyramid, closed=True, fc="#f2c46d", ec="none", alpha=0.25, zorder=2,
+                         label="camera viewing pyramid, seen from above"))
+    seen = Polygon(foot, closed=True, fc="#e6a52e", ec="#b07a10", alpha=0.45, lw=1.0, zorder=3,
+                   label="table area in the camera image")
+    ax.add_patch(seen)
+    seen.set_clip_path(tables["table2"])
+    for c in foot:
+        ax.plot([centre[0], c[0]], [centre[1], c[1]], color="#b07a10", lw=0.8, ls="--", zorder=4)
+    axis = rot[:, 2]
+    s = (p["table_top_z"] - centre[2]) / axis[2]
+    hit = centre + s * axis
+    ax.annotate("", xy=hit[:2], xytext=centre[:2], zorder=8,
+                arrowprops=dict(arrowstyle="-|>", color="#8a4b00", lw=1.8))
+    ax.plot(*centre[:2], marker="s", ms=9, color="#8a4b00", zorder=9)
+    ax.annotate(f"Helper camera (D415), z = {centre[2]:.2f} m\narrow: optical axis to the table",
+                centre[:2], xytext=(12, -4), textcoords="offset points", fontsize=9, color="#8a4b00", va="top")
+
+    ws = p["workspace"]
+    ax.add_patch(Rectangle((ws["x"][0], ws["y"][0]), ws["x"][1] - ws["x"][0], ws["y"][1] - ws["y"][0],
+                           fill=False, ec="green", lw=2.2, zorder=7))
+    ax.text(ws["x"][0] + 0.01, ws["y"][1] - 0.02, "workspace", color="green", fontsize=11, va="top", zorder=7)
+    for k, rp in enumerate(p["reference_points"], 1):
+        side = p["marker"]["size"] * p["marker"]["total_cells"] / p["marker"]["black_cells"]
+        ax.add_patch(Rectangle((rp["xy"][0] - side / 2, rp["xy"][1] - side / 2), side, side, color="black", zorder=8))
+        # label outside the workspace: below the lower corner, above the upper one
+        below = rp["xy"][1] <= sum(ws["y"]) / 2
+        ax.annotate(f"p_ref,{k} (tag {p['marker']['ids'][k - 1]})", rp["xy"], xytext=(-10 if below else 8, -14 if below else 10), ha="right" if below else "left",
+                    textcoords="offset points", fontsize=9, zorder=8, va="top" if below else "bottom")
+    ax.plot(*p["goal_xy"], "o", color="blue", ms=9, zorder=8)
+    ax.annotate("goal", p["goal_xy"], xytext=(8, 0), textcoords="offset points", color="blue", fontsize=10)
+
+    for name, r in p["robots"].items():
+        b = base_pose(r)
+        ax.add_patch(Circle(b[:2, 3], 0.075, fc="#bbb", ec="black", zorder=8))
+        ax.annotate("", xy=b[:2, 3] + 0.22 * b[:2, 0], xytext=b[:2, 3],
+                    arrowprops=dict(arrowstyle="-|>", color="black", lw=1.2), zorder=9)
+        label = f"{r['role'].capitalize()} {name}"
+        ax.annotate(label + "\n(arrow: UR base x)", b[:2, 3], xytext=(0, -38), textcoords="offset points",
+                    ha="center", va="top", fontsize=9, zorder=9)
+        if r["role"] == "actor":
+            tool = (b @ ur_fk(r["initial_joints"]))[:3, 3]
+            ax.plot(*tool[:2], "s", color="m", ms=7, zorder=9)
+            ax.annotate(f"Actor tool0 at start, z = {tool[2]:.2f} m", tool[:2], xytext=(8, -2),
+                        textcoords="offset points", color="m", fontsize=8.5, va="top")
+
+    ax.set_xlim(*xlim)
+    ax.set_ylim(*ylim)
+    ax.set_aspect("equal")
+    ax.grid(alpha=0.3)
+    ax.set_xlabel("x world [m] (origin = Helper UR controller base)")
+    ax.set_ylabel("y world [m]")
+    ax.set_title("CLAIR lab twin, top view (Helper at its start configuration)")
+    ax.legend(loc="upper left", fontsize=9, framealpha=0.95)
+    fig.tight_layout()
+    fig.savefig(a.out, dpi=110)
+    print(f"camera centre {np.round(centre, 4).tolist()}, optical axis {np.round(rot[:, 2], 4).tolist()}, "
+          f"axis meets the table at {np.round(hit[:2], 3).tolist()}; wrote {a.out}")
+
+
+if __name__ == "__main__":
+    main()
