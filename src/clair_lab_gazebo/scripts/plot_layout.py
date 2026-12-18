@@ -3,7 +3,8 @@
 
     python3 src/clair_lab_gazebo/scripts/plot_layout.py --out docs/images/lab_layout_top_view.png
 
-Draws the tables, walls, workspace, AprilTag reference points, goal, both robot bases and the view of the Helper's
+Draws the tables, walls, workspace, AprilTag reference points, goal, both robot bases, the Helper arm seen from
+above (joints from the same kinematics) and the view of the Helper's
 wrist camera at its start configuration: the camera's viewing pyramid seen from above (light) and the part of the
 table it sees (darker). The camera pose comes from the nominal UR5e kinematics (DH parameters of ur_description) and
 the camera mount of lab_params.yaml; it agrees with the TF of the running twin to well below a millimetre.
@@ -34,7 +35,13 @@ UR5E_DH = {"d": [0.1625, 0.0, 0.0, 0.1333, 0.0997, 0.0996],
 
 def ur_fk(q) -> np.ndarray:
     """4x4 pose of tool0 (flange) in the UR controller base frame."""
+    return ur_frames(q)[-1]
+
+
+def ur_frames(q) -> list[np.ndarray]:
+    """4x4 poses of the base and of the DH frames 1..6 (frame 6 = tool0) in the UR controller base frame."""
     t = np.eye(4)
+    frames = [t]
     for i, qi in enumerate(q):
         ct, st = math.cos(qi), math.sin(qi)
         ca, sa = math.cos(UR5E_DH["alpha"][i]), math.sin(UR5E_DH["alpha"][i])
@@ -43,7 +50,23 @@ def ur_fk(q) -> np.ndarray:
                           [st, ct * ca, -ct * sa, a * st],
                           [0.0, sa, ca, d],
                           [0.0, 0.0, 0.0, 1.0]])
-    return t
+        frames.append(t)
+    return frames
+
+
+def arm_polyline(t_base: np.ndarray, q) -> np.ndarray:
+    """Planar points of the arm's skeleton in world: base, shoulder, elbow, wrist 1, wrist 2, wrist 3, tool0.
+    The DH frames skip the shoulder and elbow offsets along the joint axes, which are added here so that the drawn
+    links follow the real arm (ur_description: shoulder offset 0.138 m, elbow offset -0.131 m, UR5e)."""
+    f = [t_base @ m for m in ur_frames(q)]
+    pts = [f[0][:3, 3], f[1][:3, 3]]
+    sh_off, el_off = 0.138, -0.131
+    pts.append(f[1][:3, 3] + sh_off * f[1][:3, 2])                       # shoulder, upper-arm side
+    pts.append(f[2][:3, 3] + sh_off * f[1][:3, 2])                       # elbow, upper-arm side
+    pts.append(f[2][:3, 3] + (sh_off + el_off) * f[1][:3, 2])            # elbow, forearm side
+    pts.append(f[3][:3, 3])                                              # wrist 1
+    pts += [f[4][:3, 3], f[5][:3, 3], f[6][:3, 3]]                       # wrist 2, wrist 3, tool0
+    return np.array(pts)
 
 
 def base_pose(robot: dict) -> np.ndarray:
@@ -139,6 +162,13 @@ def main(argv=None):
     hit = centre + s * axis
     ax.annotate("", xy=hit[:2], xytext=centre[:2], zorder=8,
                 arrowprops=dict(arrowstyle="-|>", color="#8a4b00", lw=1.8))
+    arm = arm_polyline(base_pose(helper), helper["initial_joints"])
+    ax.plot(arm[:, 0], arm[:, 1], color="#5f6b7a", lw=9, solid_capstyle="round", solid_joinstyle="round",
+            alpha=0.9, zorder=8)
+    ax.plot(arm[1:-1, 0], arm[1:-1, 1], "o", ms=6, mfc="#d9dde3", mec="#3d4450", zorder=8.5)
+    ax.plot([arm[-1, 0], centre[0]], [arm[-1, 1], centre[1]], color="#5f6b7a", lw=4, zorder=8)
+    ax.annotate("Helper arm at its start configuration\n(seen from above)", arm[2, :2], xytext=(14, -2),
+                textcoords="offset points", fontsize=8.5, color="#3d4450", va="top", zorder=9)
     ax.plot(*centre[:2], marker="s", ms=9, color="#8a4b00", zorder=9)
     ax.annotate(f"Helper camera (D415), z = {centre[2]:.2f} m\narrow: optical axis to the table",
                 centre[:2], xytext=(12, -4), textcoords="offset points", fontsize=9, color="#8a4b00", va="top")
@@ -163,8 +193,9 @@ def main(argv=None):
         ax.annotate("", xy=b[:2, 3] + 0.22 * b[:2, 0], xytext=b[:2, 3],
                     arrowprops=dict(arrowstyle="-|>", color="black", lw=1.2), zorder=9)
         label = f"{r['role'].capitalize()} {name}"
-        ax.annotate(label + "\n(arrow: UR base x)", b[:2, 3], xytext=(0, -38), textcoords="offset points",
-                    ha="center", va="top", fontsize=9, zorder=9)
+        up = r["role"] == "helper"   # the Helper's arm reaches down the map: label above its base
+        ax.annotate(label + "\n(arrow: UR base x)", b[:2, 3], xytext=(0, 34 if up else -38), textcoords="offset points",
+                    ha="center", va="bottom" if up else "top", fontsize=9, zorder=9)
         if r["role"] == "actor":
             tool = (b @ ur_fk(r["initial_joints"]))[:3, 3]
             ax.plot(*tool[:2], "s", color="m", ms=7, zorder=9)
