@@ -23,7 +23,8 @@ ROS 2 Humble package that reproduces the CLAIR lab robot cell in Gazebo Fortress
 
 Top view of the layout: `docs/images/lab_layout_top_view.png`, drawn from `lab_params.yaml` by
 `python3 scripts/plot_layout.py --out <png>` (numpy, pyyaml, matplotlib; no ROS). It shows the Helper camera at its
-start configuration: the viewing pyramid seen from above, the optical axis and the part of the table in the image.
+start configuration: the optical axis and the part of the table that is in the image (the footprint cut at the
+table edges and at the wall), with the rays to it seen from above.
 The inset is a frame of the Helper camera in Gazebo with four cubes (`docs/images/helper_camera_4_cubes.png`, launched
 with `objects:="-0.80,-0.92;-0.62,-0.62;-0.70,-0.78;-0.84,-0.66"`); it is added with
 `--cubes "<the same list>" --inset ../../docs/images/helper_camera_4_cubes.png`, which also numbers the cubes on the

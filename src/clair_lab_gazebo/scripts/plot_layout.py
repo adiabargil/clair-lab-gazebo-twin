@@ -104,6 +104,28 @@ def ground_corners(p: dict, centre: np.ndarray, rot: np.ndarray) -> list[np.ndar
     return out
 
 
+def hit_x_guess(centre, rot, p) -> float:
+    """x where the optical axis meets the table (decides on which side of a wall the seen area lies)."""
+    s = (p["table_top_z"] - centre[2]) / rot[2, 2]
+    return float(centre[0] + s * rot[0, 2])
+
+
+def clip_to_box(poly: np.ndarray, x0: float, x1: float, y0: float, y1: float) -> np.ndarray:
+    """Sutherland-Hodgman clip of a convex polygon to an axis-aligned box."""
+    out = [tuple(q) for q in poly]
+    for axis, lim, keep_above in ((0, x0, True), (0, x1, False), (1, y0, True), (1, y1, False)):
+        inside = (lambda q: q[axis] >= lim) if keep_above else (lambda q: q[axis] <= lim)
+        src, out = out, []
+        for i, cur in enumerate(src):
+            prev = src[i - 1]
+            if inside(cur) != inside(prev):
+                t = (lim - prev[axis]) / (cur[axis] - prev[axis])
+                out.append(tuple(prev[k] + t * (cur[k] - prev[k]) for k in range(2)))
+            if inside(cur):
+                out.append(cur)
+    return np.array(out)
+
+
 def convex_hull(pts: np.ndarray) -> np.ndarray:
     pts = sorted(map(tuple, pts))
 
@@ -148,15 +170,22 @@ def main(argv=None):
     centre, rot = camera_pose(p, helper["initial_joints"])
     corners = ground_corners(p, centre, rot)
     foot = np.array([c[:2] for c in corners])
-    pyramid = convex_hull(np.vstack([foot, centre[:2]]))
-    ax.add_patch(Polygon(pyramid, closed=True, fc="#f2c46d", ec="none", alpha=0.25, zorder=2,
-                         label="camera viewing pyramid, seen from above"))
-    seen = Polygon(foot, closed=True, fc="#e6a52e", ec="#b07a10", alpha=0.45, lw=1.0, zorder=3,
-                   label="table area in the camera image")
-    ax.add_patch(seen)
-    seen.set_clip_path(tables["table2"])
-    for c in foot:
-        ax.plot([centre[0], c[0]], [centre[1], c[1]], color="#b07a10", lw=0.8, ls="--", zorder=4)
+    # What the image really holds of the table: the footprint cut at the edges of table2 and at wall2_1 (the room
+    # wall in front of the table's far edge; beyond it the image shows the wall, not the floor plane).
+    t2 = p["tables"]["table2"]
+    bx0, by0 = np.subtract(t2["center_xy"], np.divide(t2["size_xy"], 2))
+    bx1, by1 = np.add(t2["center_xy"], np.divide(t2["size_xy"], 2))
+    for wl in p["walls"].values():
+        (wx, wy, _), (ww, wh, _) = wl["center"], wl["size"]
+        if ww < wh and by0 < wy < by1 and bx0 < wx < bx1:          # a wall across table2 along y
+            bx0 = max(bx0, wx + ww / 2) if wx < hit_x_guess(centre, rot, p) else bx0
+            bx1 = min(bx1, wx - ww / 2) if wx > hit_x_guess(centre, rot, p) else bx1
+    seen_poly = clip_to_box(foot, bx0, bx1, by0, by1)
+    cone = convex_hull(np.vstack([seen_poly, centre[:2]]))
+    ax.add_patch(Polygon(cone, closed=True, fc="#f2c46d", ec="#b07a10", ls="--", lw=0.8, alpha=0.22, zorder=2,
+                         label="rays from the camera to the table area it sees (from above)"))
+    ax.add_patch(Polygon(seen_poly, closed=True, fc="#e6a52e", ec="#b07a10", alpha=0.5, lw=1.0, zorder=3,
+                         label="table area in the camera image"))
     axis = rot[:, 2]
     s = (p["table_top_z"] - centre[2]) / axis[2]
     hit = centre + s * axis
